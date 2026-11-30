@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gridline BI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: precise engineering datasheet for a working BI tool
+   IDEA: an instrument panel: model sheet, report sheets and printed paper pages
+   PICTURE: the live report itself, first thing under the strip
+   COLOUR and TYPE: cobalt title strip, white, black, pale cobalt zones; Space Grotesk + Inter
+   LAYOUT: strip, tabs, then a 12-column panel grid (4 on phones); editor drawer on the right */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#0b0d14,#e7eaf6);--mut:light-dark(#596075,#9aa3bf);--zone:light-dark(#eef2ff,#121833);--line:light-dark(#d3dbf3,#263056);--acc:light-dark(#1240e0,#7d98ff);--acc2:light-dark(#a3afd8,#4d5885);--on:light-dark(#fff,#0a0d18);--up:light-dark(#0a7d4f,#4fd39a);--dn:light-dark(#b42318,#ff8a7a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.big,.tabs button{font-family:'Space Grotesk',Inter,sans-serif}
+button,select,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.strip{background:#1240e0;color:#fff;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px max(2vw,14px)}
+.strip h1{font-size:22px;margin:0;font-weight:600;line-height:1.1}
+.strip p{margin:0;font-size:12px;opacity:.85}
+.strip input{background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:8px;min-height:38px;padding:4px 10px;font-size:15px;width:14em}
+.strip .sbtn{background:none;color:#fff;border:1px solid rgba(255,255,255,.45);border-radius:8px;min-height:38px;padding:4px 12px;cursor:pointer}
+.strip .sbtn:hover{background:rgba(255,255,255,.14)}
+.strip label{margin-left:auto;display:flex;gap:8px;align-items:center;font-size:14px}
+.strip select{background:#fff;color:#0b0d14;border:0;min-height:38px;border-radius:8px;padding:4px 8px}
+.tabs{display:flex;gap:2px;padding:0 max(2vw,14px);border-bottom:1px solid var(--line);overflow-x:auto;position:sticky;top:0;background:var(--bg);z-index:5}
+.tabs button{flex:none;border:0;background:none;padding:10px 14px;font-weight:600;font-size:16px;color:var(--mut);border-bottom:3px solid transparent;min-height:46px;cursor:pointer}
+.tabs button[aria-current=true]{color:var(--acc);border-color:var(--acc)}
+main{padding:16px max(2vw,14px) 72px;max-width:1600px;margin:0 auto}
+h2{font-size:24px;margin:28px 0 6px;line-height:1.1}
+#view>h2:first-child{margin-top:4px}
+.lead{color:var(--mut);margin:0 0 14px;max-width:75ch}
+.btn{min-height:40px;padding:7px 14px;border:1px solid var(--line);background:var(--bg);border-radius:8px;cursor:pointer;font-weight:500}
+.btn:hover{border-color:var(--acc)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--on)}
+.btn.sm{min-height:32px;padding:3px 10px;font-size:14px}
+.btn.warn{border-color:var(--dn);color:var(--dn)}
+.btn[aria-pressed=true]{background:var(--acc);color:var(--on);border-color:var(--acc)}
+.chip{flex:none;min-height:36px;padding:5px 12px;border-radius:999px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-size:14px;white-space:nowrap}
+.chip[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--on)}
+.chip.sm{min-height:30px;padding:2px 10px;font-size:13px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sp{flex:1}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:var(--bg);min-height:38px;padding:5px 13px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--acc);color:var(--on)}
+.pnav{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;flex:1 1 320px}
+.banner{background:var(--zone);border-left:4px solid var(--acc);padding:10px 12px;border-radius:6px;margin:12px 0;font-size:14px}
+.banner.warn{border-color:var(--dn)}
+.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:12px;margin-top:12px}
+.vis{grid-column:span var(--w);background:var(--zone);border-radius:10px;padding:14px;position:relative}
+.vis.editing{outline:2px solid var(--acc);outline-offset:2px}
+@media(max-width:700px){.grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.vis{grid-column:span var(--pw)}}
+.vis h3{margin:0 0 10px;font-size:15px;font-weight:600;padding-right:84px}
+.vtools{position:absolute;top:6px;right:6px;display:flex;gap:4px}
+.vtools button{min-width:34px;height:32px;border-radius:6px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-size:13px}
+.lbl{font-size:13px;color:var(--mut)}
+.big{font-size:clamp(22px,2.4vw,30px);font-weight:600;line-height:1.15;white-space:nowrap}
+.delta{font-size:13px;white-space:nowrap}.up{color:var(--up)}.dn{color:var(--dn)}
+.bar{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) auto;gap:8px;align-items:center;width:100%;border:0;background:none;padding:4px 0;text-align:left;font-size:14px;min-height:30px}
+button.bar{cursor:pointer}
+.bl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bt{height:14px;background:color-mix(in srgb,var(--acc) 10%,transparent);border-radius:3px;overflow:hidden}
+.bt i{display:block;height:100%;background:var(--acc)}
+.bar.dim .bt i{background:var(--acc2)}
+.bv,.n{font-variant-numeric:tabular-nums;white-space:nowrap}
+.fig{position:relative;height:240px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.gl{stroke:var(--line)}.ax{fill:var(--mut);font-size:11px;font-family:Inter,sans-serif}
+.ln{fill:none;stroke-width:2.5;stroke-linejoin:round}.s0{stroke:var(--acc)}.s1{stroke:var(--acc2);stroke-dasharray:5 4}.s2{stroke:#e0761a}.s3{stroke:#0a7d4f}.dot{fill:var(--acc)}
+.cb{fill:var(--acc)}.cb.dim{fill:var(--acc2)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mut);margin:-4px 0 6px}
+.legend i{display:inline-block;width:16px;height:3px;background:var(--acc);vertical-align:middle;margin-right:5px}
+.legend i.k1{background:var(--acc2)}.legend i.k2{background:#e0761a}.legend i.k3{background:#0a7d4f}
+.scroll{overflow-x:auto}
+.tscroll{overflow:auto;max-height:520px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-weight:600;font-size:13px;color:var(--mut);background:var(--zone)}
+.tscroll th{position:sticky;top:0}
+td.n,th.n{text-align:right}
+tr.tot td{font-weight:600;border-top:2px solid var(--ink);border-bottom:0}
+.drill,.link{border:0;background:none;color:var(--acc);cursor:pointer;text-align:left;padding:0;text-decoration:underline;text-underline-offset:3px}
+.noacc{display:flex;gap:8px;align-items:center;color:var(--mut);font-size:14px;padding:6px 0}
+.noacc svg{flex:none}
+.note{font-size:13px;color:var(--mut)}
+.err{color:var(--dn);font-size:13px}
+.ok{color:var(--up);font-size:13px}
+.panel{border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:14px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.tcard{background:var(--zone);border-radius:10px;padding:12px}
+.tcard h3{margin:0;font-size:17px}
+.tcard ul{list-style:none;margin:8px 0;padding:0;font-size:14px}
+.tcard li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:2px 0}
+.tcard li select{min-height:28px;padding:0 4px;font-size:12px;border-radius:5px}
+.badge{font-size:11px;padding:1px 6px;border-radius:4px;border:1px solid var(--line);color:var(--mut);white-space:nowrap;background:var(--bg)}
+code,.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;overflow-wrap:anywhere}
+textarea{width:100%;min-height:84px;font:15px/1.4 ui-monospace,Menlo,Consolas,monospace;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+input[type=text],input[type=number],select{min-height:40px;padding:5px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:15px;max-width:100%}
+.form{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;align-items:end}
+.form label,.dr label{display:grid;gap:4px;font-size:13px;color:var(--mut)}
+.stat{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin:10px 0}
+.stat div{background:var(--zone);border-radius:10px;padding:12px}
+.stat b{display:block;font:600 24px 'Space Grotesk',sans-serif}
+.ins{display:flex;gap:6px;overflow-x:auto;padding:8px 0}
+.matrix td,.matrix th{text-align:center}.matrix td:first-child,.matrix th:first-child{text-align:left}
+.matrix input[type=checkbox]{width:22px;height:22px}
+.x{border:0;background:none;color:var(--mut);cursor:pointer;font-size:16px;padding:0 4px}
+.drop{border:2px dashed var(--line);border-radius:10px;padding:18px;text-align:center;color:var(--mut);margin-bottom:12px}
+body.dragging .drop,body.dragging main{outline:3px dashed var(--acc);outline-offset:-6px}
+.dr{position:fixed;top:0;right:0;bottom:0;width:min(400px,100%);background:var(--bg);border-left:1px solid var(--line);box-shadow:-8px 0 24px rgba(0,0,30,.18);z-index:30;overflow:auto;padding:16px;display:grid;gap:12px;align-content:start}
+.dr h3{margin:0;font-size:18px}
+.dr .grp{display:flex;flex-wrap:wrap;gap:6px}
+.dr .tb{font-size:12px;color:var(--mut);width:100%;margin-top:4px}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:14px;z-index:40;max-width:90vw;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.on{opacity:1}
+/* paper */
+.params{margin:12px 0}
+.sheets{display:grid;gap:18px;margin-top:12px;justify-items:center}
+.sw{position:relative;overflow:hidden}
+.sheet{--acc:#1240e0;--acc2:#a3afd8;--line:#d3dbf3;--mut:#596075;--zone:#f3f5fc;--ink:#111;color-scheme:light;background:#fff;color:#111;position:absolute;top:0;left:0;transform-origin:top left;box-shadow:0 2px 14px rgba(0,0,30,.25);padding:40px;display:flex;flex-direction:column}
+.sh{display:flex;justify-content:space-between;gap:12px;border-bottom:2px solid #1240e0;padding-bottom:8px;height:64px}
+.sh b{font:600 18px 'Space Grotesk',sans-serif;display:block}
+.sh small{color:#596075;font-size:11px}
+.sb{flex:1;padding-top:12px;display:flex;flex-direction:column;gap:12px;overflow:hidden}
+.sf{display:flex;justify-content:space-between;border-top:1px solid #d3dbf3;padding-top:6px;font-size:11px;color:#596075;height:32px}
+.pcards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.pcards>div{background:#f3f5fc;border-radius:6px;padding:10px}
+.pv h4{margin:0 0 6px;font:600 13px 'Space Grotesk',sans-serif}
+.sheet table{font-size:12px}.sheet th,.sheet td{padding:4px 6px;height:24px;background:none}
+.sheet .bar{font-size:12px;min-height:24px;padding:2px 0}
+.sheet .big{font-size:20px}
+.cont{font-size:11px;color:#596075;font-weight:400}
+@media(max-width:600px){.strip label{margin-left:0;width:100%}.strip select{flex:1}.strip input{width:100%}table{font-size:13px}.bar{grid-template-columns:minmax(0,7em) minmax(0,1fr) auto}}
+@media(prefers-reduced-motion:no-preference){.bt i{transition:width .35s ease}}
+@media print{
+  header,.tabs,#toast,.dr,#view>:not(#sheets){display:none!important}
+  main{padding:0;max-width:none}
+  body{background:#fff}
+  .sheets{display:block;margin:0}
+  .sw{width:auto!important;height:auto!important;overflow:visible;break-after:page;page-break-after:always}
+  .sw:last-child{break-after:auto;page-break-after:auto}
+  .sheet{position:relative;transform:none!important;box-shadow:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+<style id="pagesize"></style>
+</head>
+<body>
+<header class="strip">
+  <div><h1>Gridline</h1><p id="status">BI tool prototype</p></div>
+  <input type="text" id="projName" aria-label="Project name" spellcheck="false">
+  <div class="row">
+    <button class="sbtn" data-a="ask" data-v="new">New</button>
+    <button class="sbtn" data-a="ask" data-v="sample">Sample</button>
+    <button class="sbtn" data-a="openproj">Open</button>
+    <button class="sbtn" data-a="saveproj">Save</button>
+    <input type="file" id="openFile" accept=".json,application/json" hidden>
+  </div>
+  <label for="viewas">View as <select id="viewas"></select></label>
+</header>
+<nav class="tabs" id="tabs" aria-label="Sections">
+  <button data-tab="report">Report</button><button data-tab="model">Model</button><button data-tab="security">Security</button><button data-tab="publish">Publish</button>
+</nav>
+<main id="view"><p class="note">Loading…</p></main>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const uid=p=>p+Date.now().toString(36)+Math.floor(Math.random()*1e4).toString(36);
+let toastT;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),4200)}
+
+/* ================= model + security state ================= */
+let M,S,viewer='author';
+const blankModel=()=>({name:'Untitled project',tables:{},rels:[],measures:[],calcs:[],pages:[{id:'p1',name:'Page 1',visuals:[]}],dataVer:1});
+const blankSec=()=>({col:'',users:[],groups:[],member:{},map:{},roles:[],revoked:new Set()});
+function inferType(rows,c){let n=0,num=0,dt=0;for(const r of rows){const v=r[c];if(v==null||v==='')continue;n++;if(typeof v==='number')num++;else if(/^\d{4}-\d{2}-\d{2}$/.test(v))dt++;if(n>500)break}return n&&num===n?'number':n&&dt===n?'date':'text'}
+function addTable(name,rows,opt={}){const cols=[...new Set(rows.flatMap((r,i)=>i<50?Object.keys(r):[]))].map(c=>({name:c,type:inferType(rows,c)}));
+  for(const c of cols)if(c.type==='text')for(const r of rows)if(typeof r[c.name]==='number')r[c.name]=String(r[c.name]);
+  M.tables[name]={name,rows,cols,...opt}}
+function dateRows(min,max){const a=new Date(min+'T00:00:00Z'),b=new Date(max+'T00:00:00Z'),rows=[];
+  for(let d=a;d<=b;d=new Date(d.getTime()+864e5)){const y=d.getUTCFullYear(),m=d.getUTCMonth();rows.push({Date:d.toISOString().slice(0,10),Year:y,Quarter:'Q'+(Math.floor(m/3)+1),MonthNo:m+1,Month:MON[m],YearMonth:y+'-'+String(m+1).padStart(2,'0')})}return rows}
+function ensureDateTable(){const cols=[];for(const T of Object.values(M.tables))if(!T.auto)for(const c of T.cols)if(c.type==='date'&&!c.calc)cols.push([T,c]);
+  if(!cols.length)return[];let mn='9999',mx='0000';
+  for(const[T,c]of cols)for(const r of T.rows){const v=r[c.name];if(v){if(v<mn)mn=v;if(v>mx)mx=v}}
+  mn=mn.slice(0,4)+'-01-01';if(+mx.slice(0,4)-+mn.slice(0,4)>60)return[];
+  const ex=M.tables.Date;if(ex&&!ex.auto)return[];
+  if(!ex||ex.rows[0]?.Date!==mn||ex.rows.at(-1)?.Date!==mx)addTable('Date',dateRows(mn,mx),{auto:true});
+  const added=[];for(const[T,c]of cols)if(!M.rels.some(r=>r.from.table===T.name&&r.to.table==='Date')){const rel={from:{table:T.name,col:c.name},to:{table:'Date',col:'Date'}};M.rels.push(rel);added.push(T.name+'['+c.name+']')}
+  return added}
+
+/* ================= sample project (fictional data) ================= */
+function sampleData(){let seed=7;const rnd=()=>{seed=(seed*1664525+1013904223)%4294967296;return seed/4294967296},pick=a=>a[Math.floor(rnd()*a.length)];
+  const REG=['Jersey','Guernsey','UK','Luxembourg'],SEC=['Funds','Banking','Private wealth','Real estate','Corporate'];
+  const PL=['Ashby','Belmont','Corbiere','Durrell','Elizabeth','Fauvic','Gorey','Havre','Island','Jubilee','Keppel','La Rocque','Orgueil','Noirmont','Ouaisne','Plemont','Queens','Rozel','St Aubin','Trinity','Union','Vinchelez','Westmount','Bouley','Archirondel','Greve','Portelet','Bonne Nuit','Le Hocq','Seymour','Grosnez','Sorel','Victoria','Anne Port','Ecrehous','Minquiers'],SUF=['Capital','Holdings','Trust','Partners','Group','Estates'];
+  const clients=PL.map((p,i)=>({ClientID:'C'+String(i+1).padStart(3,'0'),ClientName:p+' '+SUF[i%6],Region:REG[i<14?0:i<23?1:i<31?2:3],Sector:pick(SEC)}));
+  const services=[['S01','Fund formation','Funds',420],['S02','Fund administration','Funds',260],['S03','Corporate M&A','Corporate',450],['S04','Banking & finance','Finance',430],['S05','Trusts','Private client',330],['S06','Wills & estates','Private client',280],['S07','Property','Real estate',300],['S08','Litigation','Disputes',400]].map(([ServiceID,ServiceName,Practice,StdRate])=>({ServiceID,ServiceName,Practice,StdRate}));
+  const fees=[],wt=clients.map(()=>0.4+rnd()*1.6);let id=1;
+  for(let m=0;m<23;m++){const y=2025+Math.floor(m/12),mo=m%12;clients.forEach((c,ci)=>{const n=Math.floor(rnd()*4);for(let k=0;k<n;k++){const s=pick(services),day=1+Math.floor(rnd()*28);
+    const hrs=Math.round((2+rnd()*26)*wt[ci]*2)/2+0.5,rate=s.StdRate*(y===2026?1.07:1)*(0.85+rnd()*0.3),fee=Math.round(hrs*rate),cost=Math.round(fee*(0.45+rnd()*0.3));
+    fees.push({FeeID:id++,Date:`${y}-${String(mo+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`,ClientID:c.ClientID,ServiceID:s.ServiceID,Hours:hrs,Fee:fee,Cost:cost})}})}
+  return{fees,clients,services}}
+function loadSample(){const d=sampleData();M=blankModel();M.name='Fees sample';
+  addTable('Fees',d.fees,{src:'fees.csv'});addTable('Clients',d.clients,{src:'clients.csv'});addTable('Services',d.services,{src:'services.csv'});
+  M.rels=[{from:{table:'Fees',col:'ClientID'},to:{table:'Clients',col:'ClientID'}},{from:{table:'Fees',col:'ServiceID'},to:{table:'Services',col:'ServiceID'}}];ensureDateTable();
+  M.calcs=[{table:'Fees',name:'Rate',expr:'DIVIDE([Fee], [Hours])'},{table:'Fees',name:'Size',expr:'IF([Fee] >= 5000, "Large", "Standard")'},{table:'Fees',name:'Practice',expr:'RELATED(Services[Practice])'}];
+  M.measures=[['Total Fees','SUM(Fees[Fee])','money'],['Hours','SUM(Fees[Hours])','num'],['Avg Rate','DIVIDE([Total Fees], [Hours])','money'],['Fees PY','CALCULATE([Total Fees], SAMEPERIODLASTYEAR(Date[Date]))','money'],['Fees vs PY %','DIVIDE([Total Fees] - [Fees PY], [Fees PY])','pct'],['Active Clients','DISTINCTCOUNT(Fees[ClientID])','num'],['Cost','SUM(Fees[Cost])','money'],['Margin','[Total Fees] - [Cost]','money'],['Margin %','DIVIDE([Margin], [Total Fees])','pct'],['Share of Fees','DIVIDE([Total Fees], CALCULATE([Total Fees], ALL(Clients)))','pct'],['Large Matters','CALCULATE(COUNTROWS(Fees), Fees[Size] = "Large")','num']].map(([name,expr,fmt])=>({name,expr,fmt}));
+  const Y='Date[Year]';
+  M.pages=[
+   {id:'overview',name:'Overview',visuals:[{id:'s1',type:'slicer',field:Y,w:6,pw:4},{id:'s2',type:'slicer',field:'Clients[Region]',w:6,pw:4},
+    {id:'c1',type:'card',measure:'Total Fees',cmp:'Fees vs PY %',w:3,pw:2},{id:'c2',type:'card',measure:'Hours',w:3,pw:2},{id:'c3',type:'card',measure:'Avg Rate',w:3,pw:2},{id:'c4',type:'card',measure:'Margin %',w:3,pw:2},
+    {id:'l1',type:'line',field:'Date[Month]',measures:['Total Fees','Fees PY'],title:'Fees by month against last year',w:8,pw:4},
+    {id:'b1',type:'bar',field:'Fees[Practice]',measure:'Total Fees',w:4,pw:4},
+    {id:'k1',type:'column',field:'Clients[Region]',measure:'Total Fees',sort:'value',w:6,pw:4},{id:'b3',type:'bar',field:'Clients[Sector]',measure:'Hours',w:6,pw:4}]},
+   {id:'clients',name:'Client detail',visuals:[{id:'s1',type:'slicer',field:Y,w:6,pw:4},{id:'s3',type:'slicer',field:'Services[Practice]',w:6,pw:4},
+    {id:'t1',type:'table',cols:['Clients[ClientName]','Clients[Region]','Clients[Sector]'],measures:['Total Fees','Hours','Avg Rate','Share of Fees','Margin %'],drill:'profile',title:'Clients, largest first (click a name to drill through)',w:12,pw:4}]},
+   {id:'partner',name:'Partner pack',visuals:[{id:'s1',type:'slicer',field:Y,w:12,pw:4},
+    {id:'c1',type:'card',measure:'Total Fees',w:3,pw:2},{id:'c2',type:'card',measure:'Cost',w:3,pw:2},{id:'c3',type:'card',measure:'Margin',w:3,pw:2},{id:'c4',type:'card',measure:'Margin %',w:3,pw:2},
+    {id:'b1',type:'bar',field:'Fees[Practice]',measure:'Margin',w:6,pw:4},{id:'b2',type:'bar',field:'Clients[Region]',measure:'Margin %',w:6,pw:4},
+    {id:'t1',type:'table',cols:['Services[ServiceName]'],measures:['Total Fees','Cost','Margin','Margin %','Large Matters'],w:12,pw:4}]},
+   {id:'profile',name:'Client profile',hidden:true,visuals:[{id:'s1',type:'slicer',field:Y,w:12,pw:4},
+    {id:'c1',type:'card',measure:'Total Fees',cmp:'Fees vs PY %',w:3,pw:2},{id:'c2',type:'card',measure:'Hours',w:3,pw:2},{id:'c3',type:'card',measure:'Avg Rate',w:3,pw:2},{id:'c4',type:'card',measure:'Large Matters',w:3,pw:2},
+    {id:'l1',type:'line',field:'Date[Month]',measures:['Total Fees','Fees PY'],title:'Fees by month against last year',w:7,pw:4},{id:'b1',type:'bar',field:'Services[ServiceName]',measure:'Total Fees',w:5,pw:4}]}];
+  S={col:'Clients[Region]',users:[['sophie','Sophie Le Brun'],['tom','Tom Renouf'],['amy','Amy Ozanne'],['raj','Raj Patel'],['marie','Marie Dupont']].map(([id,name])=>({id,name})),
+    groups:['Partners','Finance','Jersey Office','Guernsey Office','UK Office','Luxembourg Office'],
+    member:{sophie:new Set(['Partners']),tom:new Set(['Jersey Office']),amy:new Set(['Guernsey Office']),raj:new Set(['Finance']),marie:new Set(['Luxembourg Office','Jersey Office'])},
+    map:{'Jersey Office':new Set(['Jersey']),'Guernsey Office':new Set(['Guernsey']),'UK Office':new Set(['UK']),'Luxembourg Office':new Set(['Luxembourg'])},
+    roles:[{id:'r1',name:'Full access',groups:new Set(['Partners']),rows:'all',fixed:new Set(),pages:new Set(['overview','clients','partner','profile']),hidden:new Set()},
+      {id:'r2',name:'Office',groups:new Set(['Jersey Office','Guernsey Office','UK Office','Luxembourg Office']),rows:'map',fixed:new Set(),pages:new Set(['overview','clients','profile']),hidden:new Set(['Fees[Cost]'])},
+      {id:'r3',name:'Finance',groups:new Set(['Finance']),rows:'all',fixed:new Set(),pages:new Set(['overview','partner']),hidden:new Set(['Clients[Sector]'])}],revoked:new Set()};
+  resetView();R.order={};computeCalcs();M.pages.forEach(p=>{R.slicers[p.id]={s1:new Set(['2026'])}})}
+
+/* ================= formula engine (DAX-lite) ================= */
+function tokenize(s){const t=[];let i=0;
+  const ident=name=>{if(s[i]==='['){const j=s.indexOf(']',i);if(j<0)throw Error('Missing ]');t.push({t:'col',table:name,col:s.slice(i+1,j).trim()});i=j+1}else t.push({t:'id',v:name})};
+  while(i<s.length){const c=s[i];
+    if(/\s/.test(c)){i++;continue}
+    if(c==='/'&&s[i+1]==='/'){while(i<s.length&&s[i]!=='\n')i++;continue}
+    if(/[0-9]/.test(c)||(c==='.'&&/[0-9]/.test(s[i+1]||''))){let j=i;while(j<s.length&&/[0-9.]/.test(s[j]))j++;t.push({t:'num',v:parseFloat(s.slice(i,j))});i=j;continue}
+    if(c==='"'){const j=s.indexOf('"',i+1);if(j<0)throw Error('Missing closing "');t.push({t:'str',v:s.slice(i+1,j)});i=j+1;continue}
+    if(c==='['){const j=s.indexOf(']',i);if(j<0)throw Error('Missing ]');t.push({t:'br',v:s.slice(i+1,j).trim()});i=j+1;continue}
+    if(c==="'"){const j=s.indexOf("'",i+1);if(j<0)throw Error("Missing closing '");const n=s.slice(i+1,j);i=j+1;ident(n);continue}
+    if(/[A-Za-z_]/.test(c)){let j=i;while(j<s.length&&/[A-Za-z0-9_]/.test(s[j]))j++;const n=s.slice(i,j);i=j;ident(n);continue}
+    const two=s.substr(i,2);if(['<>','<=','>=','&&','||'].includes(two)){t.push({t:'op',v:two});i+=2;continue}
+    if('+-*/&=<>(),{}'.includes(c)){t.push({t:'op',v:c});i++;continue}
+    throw Error('Unexpected "'+c+'"')}
+  return t}
+function parse(src){const T=tokenize(src);let p=0;if(!T.length)throw Error('Formula is empty');
+  const isOp=v=>T[p]&&T[p].t==='op'&&T[p].v===v,want=v=>{if(!isOp(v))throw Error('Expected '+v);p++};
+  const list=end=>{const a=[];if(!isOp(end))do{a.push(expr())}while(isOp(',')&&++p);want(end);return a};
+  function expr(){let a=cmp();while(isOp('&&')||isOp('||')){const op=T[p++].v;a={k:'bin',op,a,b:cmp()}}return a}
+  function cmp(){let a=add();for(;;){const k=T[p];
+    if(k&&k.t==='op'&&['=','<>','<','>','<=','>='].includes(k.v)){p++;a={k:'bin',op:k.v,a,b:add()}}
+    else if(k&&k.t==='id'&&k.v.toUpperCase()==='IN'){p++;want('{');a={k:'in',a,list:list('}')}}
+    else return a}}
+  function add(){let a=mul();while(isOp('+')||isOp('-')||isOp('&')){const op=T[p++].v;a={k:'bin',op,a,b:mul()}}return a}
+  function mul(){let a=un();while(isOp('*')||isOp('/')){const op=T[p++].v;a={k:'bin',op,a,b:un()}}return a}
+  function un(){if(isOp('-')){p++;return{k:'neg',a:un()}}return prim()}
+  function prim(){const k=T[p++];if(!k)throw Error('Formula ends too early');
+    if(k.t==='num'||k.t==='str')return{k:'lit',v:k.v};
+    if(k.t==='br')return{k:'ref',name:k.v};
+    if(k.t==='col')return{k:'col',table:k.table,col:k.col};
+    if(k.t==='op'&&k.v==='('){const e=expr();want(')');return e}
+    if(k.t==='id'){const u=k.v.toUpperCase();if(isOp('(')){p++;return{k:'fn',fn:u,args:list(')')}}
+      if(u==='TRUE'||u==='FALSE')return{k:'lit',v:u==='TRUE'};return{k:'tbl',name:k.v}}
+    throw Error('Unexpected "'+k.v+'"')}
+  const e=expr();if(p<T.length){const k=T[p];throw Error('Unexpected "'+(k.v??k.table+'['+k.col+']')+'"')}return e}
+class NoAccess extends Error{}
+let A={hidden:new Set()},memo=new Map(),relIdx=new Map();const sigs=new WeakMap();let sigN=0;
+const sigOf=ctx=>{if(!sigs.has(ctx))sigs.set(ctx,ctx.length>6?'#'+(++sigN):ctx.map(q=>q.table+'.'+q.col+'='+[...q.vals].join('\u0001')).join('|'));return sigs.get(ctx)};
+const fld=s=>{const m=/^(.+?)\[(.+)\]$/.exec(s||'');return m?{table:m[1],col:m[2]}:null};
+const flt=(f,vals)=>({table:f.table,col:f.col,vals:new Set([...vals].map(String))});
+function colCheck(t,c){const T=M.tables[t];if(!T)throw Error('No table called "'+t+'"');if(!T.cols.some(x=>x.name===c))throw Error('No column '+t+'['+c+']');if(A.hidden.has(t+'['+c+']'))throw new NoAccess(t+'['+c+']')}
+function isFiltered(t,ctx,seen=new Set()){if(seen.has(t))return false;seen.add(t);return ctx.some(q=>q.table===t)||M.rels.some(r=>r.from.table===t&&isFiltered(r.to.table,ctx,seen))}
+function filtered(table,ctx){const key=table+'§'+sigOf(ctx);if(memo.has(key))return memo.get(key);
+  const T=M.tables[table];if(!T)throw Error('No table called "'+table+'"');let rows=T.rows;
+  for(const q of ctx)if(q.table===table)rows=rows.filter(r=>q.vals.has(String(r[q.col])));
+  for(const rel of M.rels)if(rel.from.table===table&&M.tables[rel.to.table]&&isFiltered(rel.to.table,ctx)){const keys=new Set(filtered(rel.to.table,ctx).map(r=>String(r[rel.to.col])));rows=rows.filter(r=>keys.has(String(r[rel.from.col])))}
+  memo.set(key,rows);return rows}
+function related(table,row,to,col){colCheck(to,col);const rel=M.rels.find(r=>r.from.table===table&&r.to.table===to);if(!rel)throw Error('No relationship from '+table+' to '+to);
+  const k=to+'|'+rel.to.col;if(!relIdx.has(k))relIdx.set(k,new Map(M.tables[to].rows.map(r=>[String(r[rel.to.col]),r])));return relIdx.get(k).get(String(row[rel.from.col]))?.[col]??null}
+function bin(op,a,b){switch(op){case'&':return String(a??'')+String(b??'');case'=':return a==b;case'<>':return a!=b;case'<':return a<b;case'>':return a>b;case'<=':return a<=b;case'>=':return a>=b;case'&&':return!!(a&&b);case'||':return!!(a||b)}
+  if(a==null&&b==null)return null;a=a??0;b=b??0;return op==='+'?a+b:op==='-'?a-b:op==='*'?a*b:b===0?null:a/b}
+const AGG=new Set(['SUM','AVERAGE','MIN','MAX','DISTINCTCOUNT','COUNT']);
+function ev(n,env){switch(n.k){
+  case'lit':return n.v;
+  case'neg':{const v=ev(n.a,env);return v==null?null:-v}
+  case'bin':return bin(n.op,ev(n.a,env),ev(n.b,env));
+  case'in':{const v=ev(n.a,env);return n.list.some(x=>ev(x,env)==v)}
+  case'ref':if(env.row){colCheck(env.table,n.name);return env.row[n.name]}return measureVal(n.name,env.ctx,env.depth);
+  case'col':if(env.row){if(n.table===env.table){colCheck(n.table,n.col);return env.row[n.col]}return related(env.table,env.row,n.table,n.col)}
+    throw Error(`${n.table}[${n.col}] needs an aggregation, e.g. SUM(${n.table}[${n.col}])`);
+  case'tbl':throw Error('"'+n.name+'" is not a function, measure or value')}
+  const a=n.args,F=n.fn,need=k=>{if(a.length<k)throw Error(F+' needs '+k+' argument'+(k>1?'s':''))};
+  if(AGG.has(F)){need(1);const c=a[0];if(c.k!=='col')throw Error(F+' needs a column, e.g. '+F+'(Fees[Fee])');if(env.row)throw Error(F+' is for measures, not calculated columns');colCheck(c.table,c.col);
+    const rows=filtered(c.table,env.ctx);if(F==='DISTINCTCOUNT'){const s=new Set();for(const r of rows){const v=r[c.col];if(v!=null&&v!=='')s.add(v)}return s.size||null}
+    let n2=0,sum=0,mn=Infinity,mx=-Infinity;for(const r of rows){const v=r[c.col];if(typeof v==='number'){n2++;sum+=v;if(v<mn)mn=v;if(v>mx)mx=v}}
+    if(!n2)return null;return F==='COUNT'?n2:F==='SUM'?sum:F==='AVERAGE'?sum/n2:F==='MIN'?mn:mx}
+  switch(F){
+    case'COUNTROWS':{need(1);if(a[0].k!=='tbl'||!M.tables[a[0].name])throw Error('COUNTROWS needs a table, e.g. COUNTROWS(Fees)');if(env.row)throw Error('COUNTROWS is for measures');return filtered(a[0].name,env.ctx).length||null}
+    case'DIVIDE':{need(2);const x=ev(a[0],env),y=ev(a[1],env);if(x==null)return null;if(!y)return a[2]?ev(a[2],env):null;return x/y}
+    case'IF':{need(2);return ev(a[0],env)?ev(a[1],env):a[2]?ev(a[2],env):null}
+    case'AND':need(2);return!!(ev(a[0],env)&&ev(a[1],env));
+    case'OR':need(2);return!!(ev(a[0],env)||ev(a[1],env));
+    case'NOT':need(1);return!ev(a[0],env);
+    case'ISBLANK':need(1);{const v=ev(a[0],env);return v==null||v===''}
+    case'COALESCE':{for(const x of a){const v=ev(x,env);if(v!=null&&v!=='')return v}return null}
+    case'ROUND':{need(1);const v=ev(a[0],env),d=a[1]?ev(a[1],env):0;return v==null?null:Math.round(v*10**d)/10**d}
+    case'ABS':{need(1);const v=ev(a[0],env);return v==null?null:Math.abs(v)}
+    case'UPPER':need(1);return String(ev(a[0],env)??'').toUpperCase();
+    case'LOWER':need(1);return String(ev(a[0],env)??'').toLowerCase();
+    case'LEFT':{need(2);const v=ev(a[0],env);return v==null?null:String(v).slice(0,ev(a[1],env))}
+    case'YEAR':{need(1);const v=ev(a[0],env);return v?+String(v).slice(0,4):null}
+    case'MONTH':{need(1);const v=ev(a[0],env);return v?+String(v).slice(5,7):null}
+    case'BLANK':return null;
+    case'RELATED':{need(1);if(!env.row)throw Error('RELATED is for calculated columns');if(a[0].k!=='col')throw Error('RELATED needs a column, e.g. RELATED(Clients[Region])');return related(env.table,env.row,a[0].table,a[0].col)}
+    case'CALCULATE':{need(1);if(env.row)throw Error('CALCULATE is for measures');let ctx=env.ctx;for(const f of a.slice(1))ctx=applyFilter(f,ctx,env);return ev(a[0],{...env,ctx})}
+    case'ALL':case'SAMEPERIODLASTYEAR':case'DATESYTD':throw Error(F+' goes inside CALCULATE')}
+  throw Error('Unknown function '+F)}
+const shiftYear=d=>{const y=+String(d).slice(0,4)-1,r=String(d).slice(4);return y+(r==='-02-29'?'-02-28':r)};
+function applyFilter(f,ctx,env){
+  if(f.k==='fn'&&f.fn==='ALL'){const x=f.args[0];if(x&&x.k==='tbl')return ctx.filter(q=>q.rls||q.table!==x.name);if(x&&x.k==='col')return ctx.filter(q=>q.rls||!(q.table===x.table&&q.col===x.col));throw Error('ALL needs a table or column')}
+  if(f.k==='fn'&&(f.fn==='SAMEPERIODLASTYEAR'||f.fn==='DATESYTD')){const x=f.args[0];if(!x||x.k!=='col')throw Error(f.fn+' needs a date column, e.g. Date[Date]');colCheck(x.table,x.col);
+    let ds=filtered(x.table,ctx).map(r=>String(r[x.col]));
+    if(f.fn==='SAMEPERIODLASTYEAR')ds=ds.map(shiftYear);
+    else{if(!ds.length)return ctx;const last=ds.reduce((m,d)=>d>m?d:m),start=last.slice(0,4)+'-01-01';ds=M.tables[x.table].rows.map(r=>String(r[x.col])).filter(d=>d>=start&&d<=last)}
+    return[...ctx.filter(q=>q.rls||q.table!==x.table),flt(x,ds)]}
+  if(((f.k==='bin'&&f.op==='=')||f.k==='in')&&f.a.k==='col'){colCheck(f.a.table,f.a.col);const vals=f.k==='in'?f.list.map(x=>ev(x,env)):[ev(f.b,env)];
+    return[...ctx.filter(q=>q.rls||!(q.table===f.a.table&&q.col===f.a.col)),flt(f.a,vals)]}
+  throw Error('CALCULATE filters look like Table[Column] = "value", Table[Column] IN {..}, ALL(..), DATESYTD(..) or SAMEPERIODLASTYEAR(..)')}
+function measureVal(name,ctx,depth=0){const m=M.measures.find(x=>x.name===name);if(!m)throw Error('No measure ['+name+']');if(depth>25)throw Error('['+name+'] refers to itself');
+  if(!m.ast)m.ast=parse(m.expr);return ev(m.ast,{ctx,depth:depth+1})}
+const mv=(name,ctx)=>{try{return{v:measureVal(name,ctx)}}catch(e){return{err:e instanceof NoAccess?'noaccess':e.message}}};
+function computeCalcs(){relIdx=new Map();memo=new Map();const saved=A;A={hidden:new Set()};
+  for(const c of M.calcs){const T=M.tables[c.table];c.err=null;if(!T){c.err='No table '+c.table;continue}
+    try{const ast=parse(c.expr);for(const r of T.rows)r[c.name]=ev(ast,{row:r,table:c.table})}catch(e){c.err=e.message;for(const r of T.rows)r[c.name]=null}
+    let col=T.cols.find(x=>x.name===c.name);if(!col){col={name:c.name};T.cols.push(col)}col.calc=true;col.type=inferType(T.rows,c.name)}
+  A=saved}
+
+/* ================= security ================= */
+const allCols=()=>Object.values(M.tables).flatMap(T=>T.cols.map(c=>T.name+'['+c.name+']'));
+function accessFor(u){if(u==='author')return{author:true,rows:null,pages:null,hidden:new Set(),roles:['Author']};
+  const g=S.member[u]||new Set(),roles=S.roles.filter(r=>[...r.groups].some(x=>g.has(x)));
+  if(!roles.length||S.revoked.has(u))return{none:true,roles:[],hidden:new Set(),rows:new Set(),pages:new Set()};
+  let all=false;const rows=new Set();for(const r of roles){if(r.rows==='all')all=true;else if(r.rows==='fixed')r.fixed.forEach(v=>rows.add(v));else g.forEach(x=>(S.map[x]||[]).forEach(v=>rows.add(v)))}
+  const pages=new Set();roles.forEach(r=>r.pages.forEach(p=>pages.add(p)));
+  return{rows:all||!S.col?null:rows,pages,hidden:new Set(allCols().filter(k=>roles.every(r=>r.hidden.has(k)))),roles:roles.map(r=>r.name)}}
+function baseCtx(){const sc=fld(S.col);return A.rows&&sc&&M.tables[sc.table]?[{...flt(sc,A.rows),rls:true}]:[]}
+
+/* ================= formatting ================= */
+function fmt(v,f,mode){if(v==null||Number.isNaN(v))return'–';if(typeof v==='boolean')return v?'True':'False';if(typeof v!=='number')return esc(v);
+  if(f==='pct')return(v*100).toFixed(mode==='axis'?0:1)+'%';
+  if(f==='money'){const a=Math.abs(v);if(mode!=='long'){if(a>=1e6)return'£'+(v/1e6).toFixed(a>=1e7?1:2)+'m';if(a>=1e4)return'£'+(v/1e3).toFixed(a>=1e5?0:1)+'k'}return'£'+Math.round(v).toLocaleString('en-GB')}
+  if(f==='dec')return v.toLocaleString('en-GB',{maximumFractionDigits:2});
+  if(mode!=='long'&&Math.abs(v)>=1e5)return(v/1e3).toFixed(0)+'k';return Math.round(v).toLocaleString('en-GB')}
+const meas=n=>M.measures.find(m=>m.name===n)||{fmt:'num'};
+const LOCK='<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5" fill="currentColor"/><path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
+const errBox=(e,col)=>e==='noaccess'?`<div class="noacc">${LOCK}<span>No access for your role${col?' ('+esc(col)+')':''}</span></div>`:`<div class="err">${esc(e)}</div>`;
+
+/* ================= report state ================= */
+const R={tab:'report',page:null,mode:'web',edit:false,editVis:null,navEdit:false,slicers:{},sel:{},drill:null,paper:'A4',orient:'portrait',printScope:'all',order:{},ask:null};
+let ed=null,preview=null,relMsg='',impMsg='',snap=null,renaming=null,delAsk=null,pageAsk=false;
+function resetView(){Object.assign(R,{page:M.pages[0]?.id||null,mode:'web',edit:false,editVis:null,navEdit:false,slicers:{},sel:{},drill:null,ask:null});ed=null;preview=null;relMsg='';impMsg='';snap=null;renaming=null;delAsk=null;pageAsk=false;viewer='author'}
+const page=id=>M.pages.find(p=>p.id===id);
+const sl=pid=>R.slicers[pid]||(R.slicers[pid]={});
+function navPages(){const ps=M.pages.filter(p=>(!p.hidden||(A.author&&R.edit))&&(A.pages==null||A.pages.has(p.id))),o=R.order[viewer];
+  if(o)ps.sort((a,b)=>{const i=o.indexOf(a.id),j=o.indexOf(b.id);return(i<0?99:i)-(j<0?99:j)});return ps}
+function pageCtx(P,except){let ctx=baseCtx();
+  for(const v of P.visuals)if(v.type==='slicer'){const s=sl(P.id)[v.id],f=fld(v.field);if(s&&s.size&&f)ctx=[...ctx,flt(f,s)]}
+  if(P.hidden&&R.drill&&R.page===P.id)ctx=[...ctx,flt(fld(R.drill.field),[R.drill.value])];
+  const sel=R.sel[P.id];if(sel&&sel.vis!==except)ctx=[...ctx,flt(fld(sel.field),[sel.value])];return ctx}
+const distinct=(f,ctx)=>[...new Set(filtered(f.table,ctx).map(r=>r[f.col]).filter(v=>v!=null&&v!==''))];
+function sortCats(f,cats){if(f.col==='Month'&&cats.every(c=>MON.includes(c)))return cats.sort((a,b)=>MON.indexOf(a)-MON.indexOf(b));return cats.sort((a,b)=>typeof a==='number'&&typeof b==='number'?a-b:String(a).localeCompare(String(b),'en-GB',{numeric:true}))}
+const vtitle=v=>v.title||(v.type==='table'?'Table':(v.measure||(v.measures||[])[0]||'')+' by '+(fld(v.field)?.col||''));
+
+/* ================= visuals ================= */
+function cardHTML(v,ctx){if(!v.measure)return'<div class="note">Pick a measure</div>';const r=mv(v.measure,ctx);let cmp='';
+  if(v.cmp&&!r.err){const c=mv(v.cmp,ctx);if(c.v!=null)cmp=`<div class="delta ${c.v>=0?'up':'dn'}">${c.v>=0?'▲':'▼'} ${fmt(Math.abs(c.v),meas(v.cmp).fmt)} ${esc(v.cmp.replace(/\s*%$/,''))}</div>`}
+  return`<div class="lbl">${esc(v.title||v.measure)}</div>${r.err?errBox(r.err):`<div class="big">${fmt(r.v,meas(v.measure).fmt)}</div>`}${cmp}`}
+function catData(v,ctx){const f=fld(v.field);if(!f||!v.measure)return{err:'Pick a field and a measure'};try{colCheck(f.table,f.col)}catch(e){return{err:e instanceof NoAccess?'noaccess':e.message,col:v.field}}
+  let out=[];for(const c of distinct(f,baseCtx())){const r=mv(v.measure,[...ctx,flt(f,[c])]);if(r.err)return r;if(r.v!=null&&r.v!==0)out.push([c,r.v])}
+  out.sort((a,b)=>b[1]-a[1]);const n=+v.top||0;if(n>0)out=out.slice(0,n);
+  const bySort=v.sort||(v.type==='column'?'name':'value');if(bySort==='name'){const order=sortCats(f,out.map(x=>x[0]));out.sort((a,b)=>order.indexOf(a[0])-order.indexOf(b[0]))}
+  return{data:out}}
+function barHTML(v,P,d,print){if(d.err)return errBox(d.err,d.col);if(!d.data.length)return'<div class="note">No data for these filters</div>';
+  const mx=Math.max(...d.data.map(x=>Math.abs(x[1])),1e-9),sel=R.sel[P.id],on=!print&&sel&&sel.vis===v.id,tag=print?'div':'button',f=meas(v.measure).fmt;
+  return d.data.map(([c,val])=>{const act=on&&sel.value===String(c);return`<${tag} class="bar${on&&!act?' dim':''}"${print?'':` data-a="xf" data-vis="${esc(v.id)}" data-v="${esc(c)}" aria-pressed="${act}"`}><span class="bl" title="${esc(c)}">${esc(c)}</span><span class="bt"><i style="width:${(Math.abs(val)/mx*100).toFixed(1)}%"></i></span><span class="bv">${fmt(val,f)}</span></${tag}>`}).join('')}
+const niceMax=v=>{const p=10**Math.floor(Math.log10(v));for(const m of[1,2,2.5,5,10])if(m*p>=v)return m*p;return 10*p};
+function axes(W,H,pl,pr,pt,pb,mx,f){let g='';const ih=H-pt-pb;for(let k=0;k<=4;k++){const yy=(pt+ih-ih*k/4).toFixed(1);g+=`<line x1="${pl}" x2="${W-pr}" y1="${yy}" y2="${yy}" class="gl"/><text x="${pl-6}" y="${+yy+4}" text-anchor="end" class="ax">${fmt(mx*k/4,f,'axis')}</text>`}return g}
+function colSVG(W,H,d,v,P,print){const pl=W<420?42:58,pr=8,pt=10,pb=26,iw=W-pl-pr,ih=H-pt-pb,n=d.data.length,f=meas(v.measure).fmt;
+  const mx=niceMax(Math.max(...d.data.map(x=>x[1]),0)||1),bw=iw/Math.max(n,1),sel=R.sel[P.id],on=!print&&sel&&sel.vis===v.id,every=Math.max(1,Math.ceil(n/Math.max(1,Math.floor(iw/52))));
+  let g=axes(W,H,pl,pr,pt,pb,mx,f);
+  d.data.forEach(([c,val],i)=>{const h=Math.max(0,val)/mx*ih,x=pl+i*bw+bw*.15,w=Math.max(1,bw*.7),act=on&&sel.value===String(c);
+    g+=`<rect x="${x.toFixed(1)}" y="${(pt+ih-h).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="2" class="cb${on&&!act?' dim':''}"${print?'':` data-a="xf" data-vis="${esc(v.id)}" data-v="${esc(c)}" style="cursor:pointer"`}><title>${esc(c)}: ${fmt(val,f)}</title></rect>`;
+    if(i%every===0)g+=`<text x="${(x+w/2).toFixed(1)}" y="${H-8}" text-anchor="middle" class="ax">${esc(String(c).slice(0,12))}</text>`});
+  return`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Column chart">${g}</svg>`}
+function lineData(v,ctx){const f=fld(v.field);if(!f||!(v.measures||[]).length)return{err:'Pick a field and at least one measure'};try{colCheck(f.table,f.col)}catch(e){return{err:e instanceof NoAccess?'noaccess':e.message}}
+  const cats=sortCats(f,distinct(f,baseCtx())),series=[];
+  for(const m of v.measures){const vals=[];for(const c of cats){const r=mv(m,[...ctx,flt(f,[c])]);if(r.err)return r;vals.push(r.v)}series.push({name:m,vals})}
+  const keep=cats.map((_,i)=>series.some(s=>s.vals[i]!=null));return{labels:cats.filter((_,i)=>keep[i]),series:series.map(s=>({...s,vals:s.vals.filter((_,i)=>keep[i])})),fmt:meas(v.measures[0]).fmt}}
+function lineSVG(W,H,d){const pl=W<420?42:58,pr=12,pt=10,pb=24,iw=W-pl-pr,ih=H-pt-pb,all=d.series.flatMap(s=>s.vals).filter(v=>v!=null),mx=niceMax(Math.max(...all,0)||1),L=d.labels.length;
+  const x=i=>pl+(L<2?iw/2:i*iw/(L-1)),y=v=>pt+ih-(Math.max(0,v)/mx)*ih,every=Math.max(1,Math.ceil(L/Math.max(1,Math.floor(iw/52))));let g=axes(W,H,pl,pr,pt,pb,mx,d.fmt);
+  d.labels.forEach((l,i)=>{if(i%every)return;g+=`<text x="${x(i).toFixed(1)}" y="${H-6}" text-anchor="middle" class="ax">${esc(String(l).slice(0,12))}</text>`});
+  d.series.forEach((s,si)=>{let p='',prev=false;s.vals.forEach((v,i)=>{if(v==null){prev=false;return}p+=(prev?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1);prev=true});g+=`<path d="${p}" class="ln s${si%4}"/>`;
+    if(si===0&&L<=40)s.vals.forEach((v,i)=>{if(v!=null)g+=`<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="3" class="dot"><title>${esc(d.labels[i])}: ${fmt(v,d.fmt)}</title></circle>`})});
+  return`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Line chart">${g}</svg>`}
+const legend=d=>`<div class="legend">${d.series.map((s,i)=>`<span><i class="k${i%4}"></i>${esc(s.name)}</span>`).join('')}</div>`;
+function tableData(v,ctx){let cols=(v.cols||[]).map(fld).filter(Boolean);if(!cols.length)return{err:'Pick at least one column'};cols=cols.filter(c=>c.table===cols[0].table);const notes=[],n0=cols.length;
+  cols=cols.filter(f=>{try{colCheck(f.table,f.col);return true}catch(e){if(!(e instanceof NoAccess))notes.push(e.message);return false}});
+  if(cols.length<n0)notes.push('Some columns are hidden for your role');if(!cols.length)return{err:'noaccess'};
+  const ms=(v.measures||[]).filter(m=>{const r=mv(m,ctx);if(r.err==='noaccess'){notes.push(m+' is hidden for your role');return false}return true});
+  const T=cols[0].table,seen=new Map();for(const r of filtered(T,baseCtx())){const k=cols.map(c=>r[c.col]);const key=k.join('\u0001');if(!seen.has(key))seen.set(key,k)}
+  const rows=[];for(const k of seen.values()){const c=[...ctx,...cols.map((f,i)=>flt(f,[k[i]]))];const vals=ms.map(m=>mv(m,c).v??null);if(!ms.length){if(filtered(T,c).length)rows.push({k,vals})}else if(vals.some(x=>x!=null))rows.push({k,vals})}
+  if(ms.length)rows.sort((a,b)=>(b.vals[0]??-Infinity)-(a.vals[0]??-Infinity));else rows.sort((a,b)=>String(a.k[0]).localeCompare(String(b.k[0])));
+  return{cols,ms,rows,tot:ms.map(m=>mv(m,ctx).v??null),notes}}
+function tableHTML(v,d,a=0,b=d.rows.length,print){if(d.err)return errBox(d.err);
+  const head=`<tr>${d.cols.map(c=>`<th>${esc(c.col)}</th>`).join('')}${d.ms.map(m=>`<th class="n">${esc(m)}</th>`).join('')}</tr>`;
+  const body=d.rows.slice(a,b).map(r=>`<tr>${r.k.map((x,i)=>`<td>${i===0&&v.drill&&page(v.drill)&&!print?`<button class="drill" data-a="drill" data-to="${esc(v.drill)}" data-field="${esc(d.cols[0].table+'['+d.cols[0].col+']')}" data-v="${esc(x)}">${esc(x)}</button>`:esc(x)}</td>`).join('')}${r.vals.map((x,i)=>`<td class="n">${fmt(x,meas(d.ms[i]).fmt,'long')}</td>`).join('')}</tr>`).join('');
+  const tot=b>=d.rows.length&&d.ms.length?`<tr class="tot"><td colspan="${d.cols.length}">Total</td>${d.tot.map((x,i)=>`<td class="n">${fmt(x,meas(d.ms[i]).fmt,'long')}</td>`).join('')}</tr>`:'';
+  return`${!print&&d.notes.length?`<div class="noacc">${LOCK}<span>${esc(d.notes.join('. '))}</span></div>`:''}<div class="${print?'':'tscroll'}"><table><thead>${head}</thead><tbody>${body}${tot}</tbody></table></div>`}
+function slicerHTML(v,P){const f=fld(v.field);if(!f)return'<div class="note">Pick a field</div>';let vals;try{colCheck(f.table,f.col);vals=sortCats(f,distinct(f,baseCtx()))}catch(e){return e instanceof NoAccess?errBox('noaccess',v.field):errBox(e.message)}
+  const s=sl(P.id)[v.id]||new Set(),lab=`<div class="lbl">${esc(v.title||f.col)}</div>`,style=v.style||'auto';
+  if(style==='dropdown'||(style==='auto'&&vals.length>8))return lab+`<select data-a="slsel" data-p="${P.id}" data-vis="${v.id}" aria-label="${esc(f.col)}" style="width:100%"><option value="">All</option>${vals.map(x=>`<option${s.has(String(x))?' selected':''}>${esc(x)}</option>`).join('')}</select>`;
+  return lab+`<div class="row" style="margin-top:4px"><button class="chip sm" data-a="sl" data-p="${P.id}" data-vis="${v.id}" data-v="" aria-pressed="${!s.size}">All</button>${vals.map(x=>`<button class="chip sm" data-a="sl" data-p="${P.id}" data-vis="${v.id}" data-v="${esc(x)}" aria-pressed="${s.has(String(x))}">${esc(x)}</button>`).join('')}</div>`}
+
+/* ================= report: web ================= */
+let charts=[];
+function visWeb(v,P){const ctx=pageCtx(P,v.id),tools=R.edit?`<div class="vtools">${v.type==='table'?'':''}<button data-a="evis" data-id="${v.id}" aria-label="Edit visual">Edit</button><button data-a="rmvis" data-id="${v.id}" aria-label="Remove visual">×</button></div>`:'';
+  const wrap=(body,head=true,extra='')=>`<section class="vis${R.editVis===v.id?' editing':''}" style="--w:${v.w||6};--pw:${v.pw||4}">${tools}${head?`<h3>${esc(vtitle(v))}</h3>`:''}${extra}${body}</section>`;
+  try{
+  if(v.type==='slicer')return wrap(slicerHTML(v,P),false);
+  if(v.type==='card')return wrap(cardHTML(v,ctx),false);
+  if(v.type==='bar')return wrap(barHTML(v,P,catData(v,ctx)));
+  if(v.type==='column'){const d=catData(v,ctx);if(d.err||!d.data.length)return wrap(d.err?errBox(d.err,d.col):'<div class="note">No data for these filters</div>');const id='ch'+charts.length;charts.push({id,kind:'col',d,v,P});return wrap(`<div class="fig" id="${id}"></div>`)}
+  if(v.type==='table'){const d=tableData(v,ctx);return wrap(tableHTML(v,d)+(d.err||R.edit?'':`<div class="row" style="margin-top:8px"><span class="note sp">${d.rows.length.toLocaleString('en-GB')} rows</span><button class="btn sm" data-a="export" data-id="${v.id}">Export CSV</button></div>`))}
+  if(v.type==='line'){const d=lineData(v,ctx);if(d.err)return wrap(errBox(d.err));const id='ch'+charts.length;charts.push({id,kind:'line',d});return wrap(legend(d)+`<div class="fig" id="${id}"></div>`)}
+  }catch(e){return wrap(errBox(e.message))}
+  return wrap('<div class="note">Unknown visual type</div>')}
+function renderReport(){
+  if(A.none)return`<div class="banner">${S.revoked.has(viewer)?'Access revoked. Keys are no longer renewed, so the cached copy on this device can’t be opened.':'This user isn’t in any role, so they see nothing. Assign one of their groups to a role on the Security tab.'}</div>`;
+  if(!M.pages.length)M.pages.push({id:uid('p'),name:'Page 1',visuals:[]});
+  const nav=navPages();let P=page(R.page);
+  if(!P||(A.pages&&!A.pages.has(P.id))||(P.hidden&&!R.drill&&!(A.author&&R.edit))){P=nav.find(p=>!p.hidden)||nav[0];R.page=P?P.id:null;R.drill=null}
+  if(!P)return'<div class="banner">No pages are visible to this user’s roles.</div>';
+  let h=`<div class="row"><nav class="pnav" aria-label="Report pages">${nav.map(p=>`<button class="chip" data-a="page" data-id="${p.id}" aria-pressed="${p.id===P.id}">${esc(p.name)}${p.hidden?' (drill-through)':''}</button>`).join('')}${R.edit?`<button class="chip" data-a="addpage">+ Page</button>`:`<button class="chip" data-a="navedit" aria-pressed="${R.navEdit}">Customise menu</button>`}</nav>
+   <div class="row"><div class="seg" role="group" aria-label="Mode"><button data-a="mode" data-v="web" aria-pressed="${R.mode==='web'}">Web</button><button data-a="mode" data-v="print" aria-pressed="${R.mode==='print'}">Print</button></div>${R.mode==='web'&&A.author?`<button class="btn" data-a="edit" aria-pressed="${R.edit}">${R.edit?'Done editing':'Edit report'}</button>`:''}</div></div>`;
+  if(R.navEdit&&!R.edit)h+=`<div class="panel" style="margin-top:10px"><b>Your menu</b> <span class="note">Only pages your roles allow are listed. Reorder them for yourself; republishing the report keeps this.</span>${nav.map((p,i)=>`<div class="row" style="margin-top:6px"><span class="sp">${esc(p.name)}</span><button class="btn sm" data-a="mv" data-id="${p.id}" data-d="-1" ${i?'':'disabled'} aria-label="Move up">↑</button><button class="btn sm" data-a="mv" data-id="${p.id}" data-d="1" ${i<nav.length-1?'':'disabled'} aria-label="Move down">↓</button></div>`).join('')}</div>`;
+  if(R.edit)h+=`<div class="panel" style="margin-top:10px"><div class="row"><label class="note" for="pgName">Page name</label><input type="text" id="pgName" value="${esc(P.name)}" style="width:14em"><button class="btn sm" data-a="pghide" aria-pressed="${!!P.hidden}">Drill-through page</button><button class="btn sm" data-a="pgmove" data-d="-1">← Move</button><button class="btn sm" data-a="pgmove" data-d="1">Move →</button>${pageAsk?`<span class="err">Delete “${esc(P.name)}” and its visuals?</span><button class="btn sm warn" data-a="pgdel2">Delete</button><button class="btn sm" data-a="pgdel0">Keep</button>`:`<button class="btn sm warn" data-a="pgdel">Delete page</button>`}<span class="sp"></span><button class="btn pri" data-a="addvis">+ Add visual</button></div><p class="note" style="margin:6px 0 0">Drill-through pages never appear in the menu; a table visual can link to one.</p></div>`;
+  if(!A.author)h+=`<div class="banner">Viewing as <b>${esc(S.users.find(u=>u.id===viewer)?.name)}</b> · roles: ${esc(A.roles.join(', '))} · rows: ${A.rows?esc([...A.rows].join(', ')||'none'):'all'}${A.hidden.size?' · hidden: '+esc([...A.hidden].join(', ')):''}</div>`;
+  if(P.hidden&&R.drill)h+=`<div class="banner"><button class="drill" data-a="back">← Back to ${esc(page(R.drill.from)?.name||'report')}</button> · ${esc(P.name)}: <b>${esc(R.drill.value)}</b></div>`;
+  const sel=R.sel[P.id];if(sel&&R.mode==='web')h+=`<div class="row note" style="margin-top:8px">Cross-filtered by ${esc(fld(sel.field)?.col)} = <b>${esc(sel.value)}</b> <button class="btn sm" data-a="clearsel">Clear</button></div>`;
+  if(R.mode==='print')return h+renderPrint(P,nav.filter(p=>!p.hidden));
+  h+=P.visuals.length?`<div class="grid">${P.visuals.map(v=>visWeb(v,P)).join('')}</div>`:`<div class="banner">This page is empty. ${A.author?(R.edit?'Use “+ Add visual”.':'Press “Edit report”, then “+ Add visual”.'):''}</div>`;
+  if(R.edit&&R.editVis){const v=P.visuals.find(x=>x.id===R.editVis);if(v)h+=visEditor(P,v);else R.editVis=null}
+  return h}
+const TYPES=[['card','Card'],['bar','Bar (horizontal)'],['column','Column'],['line','Line'],['table','Table'],['slicer','Slicer']];
+function normVis(v){const m0=M.measures[0]?.name||'',c0=allCols().find(c=>!/ID\]$/.test(c))||allCols()[0]||'';
+  if(['card','bar','column'].includes(v.type))v.measure=v.measure||(v.measures||[])[0]||m0;
+  if(['bar','column','line','slicer'].includes(v.type))v.field=v.field||(v.cols||[])[0]||c0;
+  if(v.type==='line')v.measures=v.measures?.length?v.measures:[v.measure||m0].filter(Boolean);
+  if(v.type==='table'){v.cols=v.cols?.length?v.cols:[v.field||c0].filter(Boolean);v.measures=v.measures?.length?v.measures:[v.measure||m0].filter(Boolean)}
+  if(v.type==='card')v.pw=Math.min(v.pw||2,4)}
+function visEditor(P,v){const cols=allCols(),opt=(list,cur,blank)=>(blank?`<option value="">${blank}</option>`:'')+list.map(x=>`<option${x===cur?' selected':''}>${esc(x)}</option>`).join('');
+  const mNames=M.measures.map(m=>m.name),fieldSel=`<label>Field<select data-a="ve" data-k="field">${opt(cols,v.field)}</select></label>`,measSel=`<label>Measure<select data-a="ve" data-k="measure">${opt(mNames,v.measure,mNames.length?'':'No measures yet')}</select></label>`;
+  const chips=(k,list)=>`<div class="grp">${list.map(x=>`<button class="chip sm" data-a="vechip" data-k="${k}" data-v="${esc(x)}" aria-pressed="${(v[k]||[]).includes(x)}">${esc(x)}${(v[k]||[]).includes(x)?' · '+((v[k]||[]).indexOf(x)+1):''}</button>`).join('')}</div>`;
+  let h=`<aside class="dr" aria-label="Visual editor"><div class="row"><h3 class="sp">Edit visual</h3><button class="btn sm" data-a="vedone">Done</button></div>
+  <label>Type<select data-a="ve" data-k="type">${TYPES.map(([k,l])=>`<option value="${k}"${k===v.type?' selected':''}>${l}</option>`).join('')}</select></label>
+  <label>Title<input type="text" data-a="ve" data-k="title" value="${esc(v.title||'')}" placeholder="${esc(vtitle({...v,title:''}))}"></label>`;
+  if(v.type==='card')h+=measSel+`<label>Comparison (optional)<select data-a="ve" data-k="cmp">${opt(mNames,v.cmp,'None')}</select></label>`;
+  if(v.type==='bar'||v.type==='column')h+=fieldSel+measSel+`<label>Sort<select data-a="ve" data-k="sort"><option value="value"${(v.sort||(v.type==='column'?'name':'value'))==='value'?' selected':''}>Largest first</option><option value="name"${(v.sort||(v.type==='column'?'name':'value'))==='name'?' selected':''}>By name / date</option></select></label><label>Top N (0 = all)<input type="number" min="0" data-a="ve" data-k="top" value="${+v.top||0}"></label>`;
+  if(v.type==='line')h+=fieldSel+`<div><div class="lbl">Measures (click in order)</div>${chips('measures',mNames)}</div>`;
+  if(v.type==='slicer')h+=fieldSel+`<label>Style<select data-a="ve" data-k="style">${[['auto','Auto'],['chips','Buttons'],['dropdown','Dropdown']].map(([k,l])=>`<option value="${k}"${(v.style||'auto')===k?' selected':''}>${l}</option>`).join('')}</select></label>`;
+  if(v.type==='table'){const first=fld((v.cols||[])[0]);h+=`<div><div class="lbl">Columns (one table; click in order)</div>${Object.values(M.tables).map(T=>`<div class="tb">${esc(T.name)}${first&&first.table!==T.name?' (pick from '+esc(first.table)+')':''}</div>${chips('cols',T.cols.map(c=>T.name+'['+c.name+']'))}`).join('')}</div>
+    <div><div class="lbl">Measures (click in order)</div>${chips('measures',mNames)}</div>
+    <label>Drill-through to<select data-a="ve" data-k="drill"><option value="">None</option>${M.pages.filter(p=>p.hidden).map(p=>`<option value="${p.id}"${v.drill===p.id?' selected':''}>${esc(p.name)}</option>`).join('')}</select></label>`}
+  h+=`<div class="row"><label>Desktop width<select data-a="ve" data-k="w">${[2,3,4,5,6,7,8,9,12].map(n=>`<option value="${n}"${+v.w===n?' selected':''}>${n} of 12</option>`).join('')}</select></label><label>Phone width<select data-a="ve" data-k="pw">${[1,2,3,4].map(n=>`<option value="${n}"${+v.pw===n?' selected':''}>${n} of 4</option>`).join('')}</select></label></div>
+  <div class="row"><button class="btn sm" data-a="vmove" data-d="-1">← Earlier</button><button class="btn sm" data-a="vmove" data-d="1">Later →</button><span class="sp"></span><button class="btn sm warn" data-a="rmvis" data-id="${v.id}">Delete visual</button></div></aside>`;
+  return h}
+
+/* ================= report: print ================= */
+function renderPrint(cur,nav){
+  const [pw,ph]=R.paper==='A4'?[794,1123]:[816,1056],[W,H]=R.orient==='portrait'?[pw,ph]:[ph,pw],cw=W-80,avail=H-80-64-32-12,GAP=12;
+  $('#pagesize').textContent=`@page{size:${R.paper==='A4'?'A4':'letter'} ${R.orient};margin:0}`;
+  const pages=R.printScope==='all'&&!cur.hidden?nav:[cur],sheets=[];let s,used;
+  const sheet=(P,c)=>{s={P,c,html:''};sheets.push(s);used=0};
+  const place=(hh,html,P)=>{if(used>0&&used+hh>avail)sheet(P,true);s.html+=html;used+=hh+GAP};
+  for(const P of pages){sheet(P,false);const vs=P.visuals.filter(v=>v.type!=='slicer');
+    for(let i=0;i<vs.length;i++){const v=vs[i],ctx=pageCtx(P,'__none');
+      try{
+      if(v.type==='card'){const grp=[];while(i<vs.length&&vs[i].type==='card'&&grp.length<4)grp.push(vs[i++]);i--;place(88,`<div class="pcards">${grp.map(c=>`<div>${cardHTML(c,ctx)}</div>`).join('')}</div>`,P)}
+      else if(v.type==='bar'){const d=catData(v,ctx),n=d.data?d.data.length:1;place(28+n*26,`<div class="pv"><h4>${esc(vtitle(v))}</h4>${barHTML(v,P,d,true)}</div>`,P)}
+      else if(v.type==='column'){const d=catData(v,ctx);place(270,`<div class="pv"><h4>${esc(vtitle(v))}</h4>${d.err?errBox(d.err):colSVG(cw,230,d,v,P,true)}</div>`,P)}
+      else if(v.type==='line'){const d=lineData(v,ctx);place(270,`<div class="pv"><h4>${esc(vtitle(v))}</h4>${d.err?errBox(d.err):legend(d)+lineSVG(cw,220,d)}</div>`,P)}
+      else if(v.type==='table'){const d=tableData(v,ctx);if(d.err){place(60,`<div class="pv"><h4>${esc(vtitle(v))}</h4>${errBox(d.err)}</div>`,P);continue}
+        let a=0,first=true;const total=d.rows.length;
+        while(a<total||first){let room=avail-used-26-28;if(room<26*3&&used>0){sheet(P,true);room=avail-26-28}
+          const n=Math.max(1,Math.floor((room-26)/26)),b=Math.min(total,a+n);
+          s.html+=`<div class="pv"><h4>${esc(vtitle(v))}${first?'':' <span class="cont">continued</span>'}</h4>${tableHTML(v,d,a,b,true)}</div>`;used+=28+26+(b-a)*26+(b>=total?26:0)+GAP;a=b;first=false;if(a<total)sheet(P,true)}}
+      }catch(e){place(40,errBox(e.message),P)}}}
+  const who=A.author?'Author':S.users.find(u=>u.id===viewer)?.name,today=new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
+  const params=P=>{const bits=P.visuals.filter(v=>v.type==='slicer'&&fld(v.field)).map(v=>{const x=sl(P.id)[v.id];return esc(v.title||fld(v.field).col)+': '+(x&&x.size?esc([...x].join(', ')):'All')});if(P.hidden&&R.drill)bits.push(esc(fld(R.drill.field).col)+': '+esc(R.drill.value));if(A.rows)bits.push('Rows limited to '+esc([...A.rows].join(', ')));return bits.join(' · ')||'No filters'};
+  const k=sheets.length,slic=cur.visuals.filter(v=>v.type==='slicer');
+  let h=`<div class="panel params"><div class="row"><b class="sp">Print settings</b>
+    <div class="seg" role="group" aria-label="Paper"><button data-a="paper" data-v="A4" aria-pressed="${R.paper==='A4'}">A4</button><button data-a="paper" data-v="Letter" aria-pressed="${R.paper==='Letter'}">Letter</button></div>
+    <div class="seg" role="group" aria-label="Orientation"><button data-a="orient" data-v="portrait" aria-pressed="${R.orient==='portrait'}">Portrait</button><button data-a="orient" data-v="landscape" aria-pressed="${R.orient==='landscape'}">Landscape</button></div>
+    ${cur.hidden?'':`<div class="seg" role="group" aria-label="Scope"><button data-a="scope" data-v="all" aria-pressed="${R.printScope==='all'}">All pages</button><button data-a="scope" data-v="one" aria-pressed="${R.printScope==='one'}">This page</button></div>`}
+    <button class="btn pri" data-a="print">Print / Save as PDF</button></div>
+    <p class="note" style="margin:8px 0 0">${k} sheet${k>1?'s':''}. Slicers become parameters and print in each header; tables flow onto new sheets with headings repeated. In the print dialog choose “Save as PDF”, margins “None”, and tick “Background graphics”.</p>
+    ${slic.length?`<div class="grid">${slic.map(v=>`<section class="vis" style="--w:6;--pw:4">${slicerHTML(v,cur)}</section>`).join('')}</div>`:''}</div>`;
+  h+=`<div class="sheets" id="sheets" data-w="${W}" data-h="${H}">${sheets.map((x,i)=>`<div class="sw"><div class="sheet" style="width:${W}px;height:${H}px"><div class="sh"><div><b>${esc(x.P.name)}${x.c?' <span class="cont">continued</span>':''}</b><small>${params(x.P)}</small></div><small style="text-align:right">${esc(M.name)}<br>${R.paper} ${R.orient}</small></div><div class="sb">${x.html}</div><div class="sf"><span>Prepared for ${esc(who)} · ${today}</span><span>Page ${i+1} of ${k}</span></div></div></div>`).join('')}</div>`;
+  return h}
+function scaleSheets(){const box=$('#sheets');if(!box)return;const W=+box.dataset.w,H=+box.dataset.h,k=Math.min(1,(box.clientWidth||W)/W);
+  box.querySelectorAll('.sw').forEach(sw=>{sw.style.height=H*k+'px';sw.style.width=W*k+'px';sw.firstChild.style.transform=`scale(${k})`})}
+
+/* ================= model tab ================= */
+const isUnique=(T,c)=>{const s=new Set();for(const r of T.rows){const k=String(r[c]);if(s.has(k))return false;s.add(k)}return true};
+function suggestRels(){const out=[],ts=Object.values(M.tables),has=(a,b)=>M.rels.some(r=>(r.from.table===a&&r.to.table===b)||(r.from.table===b&&r.to.table===a));
+  for(const T of ts)for(const c of T.cols){if(c.calc)continue;
+    for(const U of ts){if(U===T||has(T.name,U.name)||out.some(o=>o.from.table===T.name&&o.to.table===U.name))continue;
+      const d=U.cols.find(x=>x.name.toLowerCase()===c.name.toLowerCase()&&!x.calc);if(d&&U.rows.length<=T.rows.length&&isUnique(U,d.name)&&!isUnique(T,c.name))out.push({from:{table:T.name,col:c.name},to:{table:U.name,col:d.name}})}}
+  return out}
+const relTxt=r=>`${esc(r.from.table)}[${esc(r.from.col)}] <span class="badge">many → one</span> ${esc(r.to.table)}[${esc(r.to.col)}]`;
+function renderModel(){const ts=Object.values(M.tables),sug=suggestRels(),cols=allCols();
+  let h=`<h2>Data</h2><p class="lead">Each CSV becomes a table. Import a file with the same name as an existing table to refresh its data; the model, formulas and report stay as they are. Types are detected on import and can be changed per column. A Date table is built automatically from your date columns.</p>
+  <div class="drop">Drop CSV files here, or <label class="link" for="csv" style="cursor:pointer">choose files</label><input type="file" id="csv" accept=".csv,.txt,text/csv" multiple hidden><div class="note" style="margin-top:4px">${esc(impMsg)||'Comma, semicolon or tab separated. UK dates (dd/mm/yyyy) and £ amounts are converted.'}</div></div>
+  ${ts.length?'':'<div class="banner">No data yet. Import one or more CSV files, or load the sample from the top bar.</div>'}
+  <div class="cards">${ts.map(T=>`<div class="tcard"><div class="row">${renaming===T.name?`<input type="text" id="renameT" value="${esc(T.name)}" style="width:10em"><button class="btn sm pri" data-a="ren2" data-t="${esc(T.name)}">OK</button>`:`<h3 class="sp">${esc(T.name)}</h3>`}<span class="badge">${T.rows.length.toLocaleString('en-GB')} rows</span></div><div class="note">${T.auto?'Auto date table':esc(T.src||'')}</div>
+    <ul>${T.cols.map(c=>`<li><span>${esc(c.name)}${c.calc?' <span class="badge">calc</span>':''}</span>${c.calc||T.auto?`<span class="badge">${c.type}</span>`:`<select data-a="ctype" data-t="${esc(T.name)}" data-c="${esc(c.name)}" aria-label="Type of ${esc(c.name)}">${['text','number','date'].map(x=>`<option${x===c.type?' selected':''}>${x}</option>`).join('')}</select>`}</li>`).join('')}</ul>
+    <div class="row"><button class="btn sm" data-a="prev" data-t="${esc(T.name)}">Preview</button>${T.auto?'':`<button class="btn sm" data-a="ren" data-t="${esc(T.name)}">Rename</button>${delAsk===T.name?`<button class="btn sm warn" data-a="deltab2" data-t="${esc(T.name)}">Confirm delete</button>`:`<button class="btn sm" data-a="deltab" data-t="${esc(T.name)}">Delete</button>`}`}</div></div>`).join('')}</div>`;
+  if(preview&&M.tables[preview]){const T=M.tables[preview];h+=`<div class="panel" style="margin-top:12px"><div class="row"><b class="sp">${esc(T.name)}: first 25 of ${T.rows.length.toLocaleString('en-GB')} rows</b><button class="btn sm" data-a="prev" data-t="">Close</button></div><div class="tscroll"><table><thead><tr>${T.cols.map(c=>`<th>${esc(c.name)}</th>`).join('')}</tr></thead><tbody>${T.rows.slice(0,25).map(r=>`<tr>${T.cols.map(c=>`<td class="${c.type==='number'?'n':''}">${typeof r[c.name]==='number'?fmt(r[c.name],'dec'):esc(r[c.name])}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`}
+  h+=`<h2>Relationships</h2><p class="lead">Filters flow from the “one” side to the “many” side, single direction. Suggestions appear where a column name matches and one side has unique values.</p>
+  <div class="panel">${M.rels.map((r,i)=>`<div class="row" style="padding:4px 0"><span class="sp mono">${relTxt(r)}</span><button class="btn sm" data-a="delrel" data-i="${i}">Remove</button></div>`).join('')||'<div class="note">No relationships yet.</div>'}
+  ${sug.length?`<div style="margin-top:10px"><div class="row"><b class="sp">Suggested</b><button class="btn sm pri" data-a="addallsug">Add all</button></div>${sug.map((r,i)=>`<div class="row" style="padding:4px 0"><span class="sp mono">${relTxt(r)}</span><button class="btn sm" data-a="addsug" data-i="${i}">Add</button></div>`).join('')}</div>`:''}
+  ${cols.length?`<div class="form" style="margin-top:12px"><label>Many side column<select id="rFrom">${cols.map(c=>`<option>${esc(c)}</option>`).join('')}</select></label><label>One side column (unique)<select id="rTo">${cols.map(c=>`<option>${esc(c)}</option>`).join('')}</select></label><button class="btn" data-a="addrel">Add relationship</button></div><div class="err">${esc(relMsg)}</div>`:''}</div>`;
+  h+=`<h2>Measures</h2><p class="lead">Measures are worked out when a visual draws, inside its filters (slicers, cross-filters, row security). In the finished app each one compiles to SQL for DuckDB; here a small engine evaluates them in the browser.</p>${ed&&ed.kind==='m'?editor():`<button class="btn pri" data-a="newm">New measure</button>`}
+  <div class="scroll" style="margin-top:10px"><table><thead><tr><th>Measure</th><th>Formula</th><th class="n">All data</th><th></th></tr></thead><tbody>${M.measures.map((m,i)=>{const r=mv(m.name,baseCtx());return`<tr><td><b>${esc(m.name)}</b></td><td><code>${esc(m.expr)}</code></td><td class="n">${r.err?`<span class="err" title="${esc(r.err)}">${r.err==='noaccess'?'no access':'error'}</span>`:fmt(r.v,m.fmt)}</td><td><button class="btn sm" data-a="editm" data-i="${i}">Edit</button></td></tr>`}).join('')||'<tr><td colspan="4" class="note">No measures yet. Try SUM(Table[Column]).</td></tr>'}</tbody></table></div>`;
+  h+=`<h2>Calculated columns</h2><p class="lead">Worked out row by row when data loads and stored like any column, so they work in slicers, axes and tables. Use [Column] for the same table and RELATED(Table[Column]) to reach the one side.</p>${ed&&ed.kind==='c'?editor():`<button class="btn" data-a="newc" ${ts.length?'':'disabled'}>New calculated column</button>`}
+  <div class="scroll" style="margin-top:10px"><table><thead><tr><th>Column</th><th>Formula</th><th></th></tr></thead><tbody>${M.calcs.map((c,i)=>`<tr><td><b>${esc(c.table)}[${esc(c.name)}]</b>${c.err?`<div class="err">${esc(c.err)}</div>`:''}</td><td><code>${esc(c.expr)}</code></td><td><button class="btn sm" data-a="editc" data-i="${i}">Edit</button></td></tr>`).join('')||'<tr><td colspan="3" class="note">None yet.</td></tr>'}</tbody></table></div>`;
+  return h}
+function editor(){const m=ed.kind==='m',FN=m?['SUM(','AVERAGE(','MIN(','MAX(','COUNT(','DISTINCTCOUNT(','COUNTROWS(','DIVIDE(','CALCULATE(','ALL(','DATESYTD(Date[Date])','SAMEPERIODLASTYEAR(Date[Date])','IF(']:['IF(','DIVIDE(','RELATED(','ROUND(','YEAR(','MONTH(','LEFT(','UPPER(','ISBLANK('];
+  const tbl=m?null:M.tables[ed.table],cols=m?allCols():tbl?tbl.cols.filter(c=>c.name!==ed.name).map(c=>'['+c.name+']'):[];
+  return`<div class="panel"><div class="form"><label>Name<input type="text" id="edName" value="${esc(ed.name)}"></label>${m?`<label>Format<select id="edFmt">${[['money','£ money'],['num','Whole number'],['dec','Decimal'],['pct','Percentage']].map(([f,l])=>`<option value="${f}"${f===ed.fmt?' selected':''}>${l}</option>`).join('')}</select></label>`:`<label>Table<select id="edTable">${Object.keys(M.tables).map(t=>`<option${t===ed.table?' selected':''}>${esc(t)}</option>`).join('')}</select></label>`}</div>
+  <label class="note" for="fx" style="display:block;margin-top:10px">Formula</label><textarea id="fx" spellcheck="false" autocapitalize="off">${esc(ed.expr)}</textarea>
+  <div class="ins" aria-label="Insert">${FN.map(x=>`<button class="chip sm" data-a="ins" data-v="${esc(x)}">${esc(x)}</button>`).join('')}${m?M.measures.map(x=>`<button class="chip sm" data-a="ins" data-v="[${esc(x.name)}]">[${esc(x.name)}]</button>`).join(''):''}</div>
+  <div class="ins" aria-label="Insert column">${cols.map(x=>`<button class="chip sm" data-a="ins" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div>
+  <div id="edRes">${edPreview()}</div><div class="row" style="margin-top:10px"><button class="btn pri" data-a="edsave">Save</button><button class="btn" data-a="edcancel">Cancel</button>${ed.i!=null?`<button class="btn warn" data-a="eddel">Delete</button>`:''}</div></div>`}
+function edPreview(){try{const ast=parse(ed.expr);memo=new Map();
+    if(ed.kind==='m'){const v=ev(ast,{ctx:baseCtx(),depth:1});return`<div class="ok">Result over all data: <b>${fmt(v,ed.fmt)}</b></div>`}
+    const T=M.tables[ed.table];if(!T)return'';relIdx=new Map();const vals=T.rows.slice(0,6).map(r=>ev(ast,{row:r,table:T.name}));return`<div class="ok">First rows: ${vals.map(v=>`<b>${typeof v==='number'?fmt(v,'dec'):esc(v??'blank')}</b>`).join(', ')}</div>`}
+  catch(e){return`<div class="err">${e instanceof NoAccess?'Uses a column hidden for this role':esc(e.message)}</div>`}}
+
+/* ================= data import ================= */
+function parseVal(v){v=v.trim();if(v==='')return null;let m;
+  if(/^-?\d+(\.\d+)?$/.test(v))return/^-?0\d/.test(v)?v:+v;
+  if(/^-?[£$€]?\d{1,3}(,\d{3})+(\.\d+)?$/.test(v)||/^-?[£$€]\d+(\.\d+)?$/.test(v))return+v.replace(/[£$€,]/g,'');
+  if(m=/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/.exec(v))return`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;
+  if(m=/^(\d{4}-\d{2}-\d{2})[T ]\d/.exec(v))return m[1];
+  return v}
+function parseCSV(txt){txt=txt.replace(/^﻿/,'');const firstLine=txt.slice(0,txt.indexOf('\n')>0?txt.indexOf('\n'):txt.length);
+  const cnt=ch=>firstLine.split(ch).length,D=[[',',cnt(',')],[';',cnt(';')],['\t',cnt('\t')]].sort((a,b)=>b[1]-a[1])[0][0];
+  const rows=[];let row=[],f='',q=false;
+  for(let i=0;i<txt.length;i++){const c=txt[i];if(q){if(c==='"'){if(txt[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
+    else if(c==='"')q=true;else if(c===D){row.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&txt[i+1]==='\n')i++;row.push(f);f='';if(row.some(x=>x!==''))rows.push(row);row=[]}else f+=c}
+  row.push(f);if(row.some(x=>x!==''))rows.push(row);if(rows.length<2)return[];
+  const seen={},head=rows.shift().map((h,i)=>{let n=h.trim().replace(/[\[\]]/g,'')||'Column'+(i+1);if(seen[n])n+='_'+(++seen[n]);else seen[n]=1;return n});
+  return rows.map(r=>{const o={};head.forEach((h,i)=>{o[h]=parseVal(r[i]??'')});return o})}
+async function importFiles(files){const done=[];let added=[];
+  for(const f of files){if(/\.json$/i.test(f.name)){await openProject(f);return}
+    try{const rows=parseCSV(await readText(f));if(!rows.length)throw Error('no rows found');
+      let name=f.name.replace(/\.[^.]+$/,'').replace(/[^A-Za-z0-9_]/g,'_').replace(/^(\d)/,'_$1')||'Table';
+      const ex=M.tables[name];if(ex&&!ex.auto){const calcCols=new Set(ex.cols.filter(c=>c.calc).map(c=>c.name));addTable(name,rows,{src:f.name});done.push(`refreshed ${name} (${rows.length.toLocaleString('en-GB')} rows)`);void calcCols}
+      else{if(ex)name+='_csv';addTable(name,rows,{src:f.name});done.push(`added ${name} (${rows.length.toLocaleString('en-GB')} rows)`)}}
+    catch(e){done.push(f.name+' failed: '+e.message)}}
+  added=ensureDateTable();computeCalcs();M.dataVer++;M.measures.forEach(m=>m.ast=null);
+  impMsg=done.join('; ')+(added.length?'. Linked to the Date table: '+added.join(', '):'')+'.';R.tab='model';dirty();render();toast('Import: '+done.join('; '))}
+function setType(T,c,type){for(const r of T.rows){const v=r[c];if(v==null){continue}
+    if(type==='number'){const n=parseFloat(String(v).replace(/[£$€,\s]/g,''));r[c]=Number.isNaN(n)?null:n}
+    else if(type==='text')r[c]=String(v);
+    else{const p=parseVal(String(v));r[c]=typeof p==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(p)?p:null}}
+  T.cols.find(x=>x.name===c).type=type;if(type==='date')ensureDateTable();computeCalcs();M.dataVer++}
+function renameTable(old,nw){nw=nw.replace(/[^A-Za-z0-9_]/g,'_').replace(/^(\d)/,'_$1');if(!nw||nw===old)return;if(M.tables[nw]){toast('A table called '+nw+' already exists');return}
+  const T=M.tables[old];delete M.tables[old];T.name=nw;M.tables[nw]=T;
+  const re=new RegExp("(^|[^A-Za-z0-9_\\]'])'?"+old.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+"'?(?=\\s*[\\[\\)])",'g'),fx=s=>s.replace(re,'$1'+nw),ff=s=>s&&s.startsWith(old+'[')?nw+s.slice(old.length):s;
+  M.measures.forEach(m=>{m.expr=fx(m.expr);m.ast=null});M.calcs.forEach(c=>{c.expr=fx(c.expr);if(c.table===old)c.table=nw});
+  M.rels.forEach(r=>{if(r.from.table===old)r.from.table=nw;if(r.to.table===old)r.to.table=nw});
+  M.pages.forEach(p=>p.visuals.forEach(v=>{v.field=ff(v.field);if(v.cols)v.cols=v.cols.map(ff)}));S.col=ff(S.col);S.roles.forEach(r=>{r.hidden=new Set([...r.hidden].map(ff))});computeCalcs()}
+
+/* ================= security tab ================= */
+function renderSecurity(){const sc=fld(S.col),vals=sc&&M.tables[sc.table]?sortCats(sc,[...new Set(M.tables[sc.table].rows.map(r=>r[sc.col]).filter(v=>v!=null))]):[];
+  const dims=[...new Set(M.rels.map(r=>r.to.table))].filter(t=>M.tables[t]&&!M.tables[t].auto),cand=dims.flatMap(t=>M.tables[t].cols.filter(c=>c.type==='text').map(c=>t+'['+c.name+']'));
+  let h=`<h2>Security column</h2><p class="lead">Row security filters on one column of a dimension table (a table on the “one” side of a relationship). Publishing splits the data on it, so each row is stored once.</p>
+  ${cand.length?`<select id="secCol" aria-label="Security column"><option value="">None (no row security)</option>${cand.map(c=>`<option${c===S.col?' selected':''}>${esc(c)}</option>`).join('')}</select>`:'<div class="banner">Add a relationship on the Model tab first; the security column comes from the “one” side.</div>'}
+  <h2>Users and groups</h2><p class="lead">Set once for the workspace and reused by every report. Later this could sync from Microsoft 365 groups.</p>
+  <div class="row" style="margin-bottom:10px"><input type="text" id="newUser" placeholder="New user name"><button class="btn" data-a="adduser">Add user</button><input type="text" id="newGroup" placeholder="New group name"><button class="btn" data-a="addgroup">Add group</button></div>
+  ${S.users.length||S.groups.length?`<div class="scroll panel"><table class="matrix"><thead><tr><th>User</th>${S.groups.map(g=>`<th>${esc(g)} <button class="x" data-a="delgroup" data-g="${esc(g)}" aria-label="Remove group ${esc(g)}">×</button></th>`).join('')}</tr></thead><tbody>${S.users.map(u=>`<tr><td>${esc(u.name)} <button class="x" data-a="deluser" data-u="${u.id}" aria-label="Remove ${esc(u.name)}">×</button></td>${S.groups.map(g=>`<td><input type="checkbox" data-a="mem" data-u="${u.id}" data-g="${esc(g)}" ${S.member[u.id]?.has(g)?'checked':''} aria-label="${esc(u.name+' in '+g)}"></td>`).join('')}</tr>`).join('')}</tbody></table></div>`:''}`;
+  if(sc&&S.groups.length)h+=`<h2>Access mapping table</h2><p class="lead">Used by dynamic roles: each group lists the ${esc(sc.col)} values it may see. A new client or office means a new value here, not a new role.</p>
+  <div class="panel">${S.groups.map(g=>`<div class="row" style="padding:5px 0"><b style="width:10em">${esc(g)}</b>${vals.slice(0,80).map(v=>`<button class="chip sm" data-a="map" data-g="${esc(g)}" data-v="${esc(v)}" aria-pressed="${!!S.map[g]?.has(String(v))}">${esc(v)}</button>`).join('')}</div>`).join('')}</div>`;
+  h+=`<h2>Roles (this report)</h2><p class="lead">A role is a set of rules: which rows, which pages, which columns. Someone in several roles gets everything those roles allow combined. Visuals follow automatically: one that needs a hidden column shows “no access”.</p>`;
+  h+=S.roles.map(r=>`<div class="panel"><div class="row"><input type="text" data-a="rname" data-r="${r.id}" value="${esc(r.name)}" aria-label="Role name" class="sp"><button class="btn sm warn" data-a="delrole" data-r="${r.id}">Delete role</button></div>
+    <p class="lbl" style="margin:10px 0 4px">Groups in this role</p><div class="row">${S.groups.map(g=>`<button class="chip sm" data-a="rg" data-r="${r.id}" data-v="${esc(g)}" aria-pressed="${r.groups.has(g)}">${esc(g)}</button>`).join('')||'<span class="note">Add groups above first.</span>'}</div>
+    <p class="lbl" style="margin:10px 0 4px">Rows</p><div class="seg" role="group"><button data-a="rrows" data-r="${r.id}" data-v="all" aria-pressed="${r.rows==='all'}">All rows</button><button data-a="rrows" data-r="${r.id}" data-v="map" aria-pressed="${r.rows==='map'}">From mapping table</button><button data-a="rrows" data-r="${r.id}" data-v="fixed" aria-pressed="${r.rows==='fixed'}">Fixed values</button></div>
+    ${r.rows==='fixed'?`<div class="row" style="margin-top:6px">${vals.slice(0,80).map(v=>`<button class="chip sm" data-a="rfix" data-r="${r.id}" data-v="${esc(v)}" aria-pressed="${r.fixed.has(String(v))}">${esc(v)}</button>`).join('')}</div>`:r.rows==='map'?`<p class="note mono" style="margin:6px 0 0">${esc(S.col)} IN mapping values for the user’s groups</p>`:''}
+    <p class="lbl" style="margin:10px 0 4px">Pages this role can open</p><div class="row">${M.pages.map(p=>`<button class="chip sm" data-a="rp" data-r="${r.id}" data-v="${p.id}" aria-pressed="${r.pages.has(p.id)}">${esc(p.name)}${p.hidden?' (drill-through)':''}</button>`).join('')}</div>
+    <details style="margin-top:10px"><summary class="lbl">Hidden columns (${r.hidden.size})</summary>${Object.values(M.tables).map(T=>`<div class="tb note" style="margin-top:6px">${esc(T.name)}</div><div class="row">${T.cols.map(c=>{const k=T.name+'['+c.name+']';return`<button class="chip sm" data-a="rh" data-r="${r.id}" data-v="${esc(k)}" aria-pressed="${r.hidden.has(k)}">${esc(c.name)}</button>`}).join('')}</div>`).join('')}</details></div>`).join('');
+  h+=`<button class="btn" data-a="addrole">Add role</button>`;
+  if(S.users.length)h+=`<h2>Effective access</h2><p class="lead">What each person ends up with. Use “View as” at the top to see the report through their eyes.</p>
+  <div class="scroll"><table><thead><tr><th>User</th><th>Roles</th><th>Rows</th><th>Pages</th><th>Hidden</th></tr></thead><tbody>${S.users.map(u=>{const a=accessFor(u.id);return`<tr><td>${esc(u.name)}</td><td>${esc(a.roles.join(', ')||'none')}</td><td>${a.none?'none':a.rows?esc([...a.rows].join(', ')||'none'):'all'}</td><td>${a.none?'none':esc(M.pages.filter(p=>a.pages.has(p.id)).map(p=>p.name).join(', '))}</td><td class="mono">${esc([...a.hidden].join(', '))}</td></tr>`}).join('')}</tbody></table></div>`;
+  return h}
+
+/* ================= publish tab ================= */
+const hexKey=()=>{const b=new Uint8Array(4);try{crypto.getRandomValues(b)}catch(e){b.forEach((_,i)=>b[i]=Math.random()*256)}return[...b].map(x=>x.toString(16).padStart(2,'0')).join('')};
+const kb=n=>n>=1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
+function publish(){const sc=fld(S.col);if(!sc||!M.tables[sc.table]){toast('Choose a security column on the Security tab first');return}
+  const sec=sc.table,keyCol=M.rels.find(x=>x.to.table===sec)?.to.col,facts=M.rels.filter(r=>r.to.table===sec),files=[],hid=new Set(S.roles.flatMap(r=>[...r.hidden]));
+  const est=(rows,cols)=>rows*cols*4+1500,secRows=M.tables[sec].rows,vals=[...new Set(secRows.map(r=>String(r[sc.col])))];
+  const add=(table,part,rows,colNames)=>{const vis=colNames.filter(c=>!hid.has(table+'['+c+']')),hc=colNames.filter(c=>hid.has(table+'['+c+']'));
+    files.push({name:`${table}/${part}.parquet`,table,part,rows:rows.length,bytes:est(rows.length,vis.length),key:hexKey()});
+    for(const c of hc)files.push({name:`${table}/${part}.${c}.parquet`,table,part,col:table+'['+c+']',rows:rows.length,bytes:est(rows.length,1.3),key:hexKey()})};
+  const done=new Set([sec]);
+  for(const v of vals){const rs=secRows.filter(r=>String(r[sc.col])===v);add(sec,v,rs,M.tables[sec].cols.map(c=>c.name));const keys=new Set(rs.map(r=>String(r[keyCol])));
+    for(const rel of facts){const T=M.tables[rel.from.table];if(!T)continue;done.add(T.name);add(T.name,v,T.rows.filter(r=>keys.has(String(r[rel.from.col]))),T.cols.map(c=>c.name))}}
+  for(const T of Object.values(M.tables))if(!done.has(T.name))add(T.name,'shared',T.rows,T.cols.map(c=>c.name));
+  snap={ver:(snap?.ver||0)+1,col:S.col,dataVer:M.dataVer,files,at:new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}),raw:Object.values(M.tables).reduce((s,T)=>s+T.rows.length*T.cols.length*9,0),srcRows:Object.values(M.tables).reduce((s,T)=>s+T.rows.length,0)}}
+function keyring(u){const a=accessFor(u);if(a.none)return[];return snap.files.filter(f=>(f.part==='shared'||!a.rows||a.rows.has(f.part))&&!(f.col&&a.hidden.has(f.col)))}
+function renderPublish(){let h=`<h2>Publish (simulated)</h2><p class="lead">Publishing splits each table on the security column${S.col?' ('+esc(S.col)+')':''}, moves hidden columns into their own files, encrypts every file with its own key and uploads it. People get keys, not copies. Nothing leaves this browser in the prototype.</p><button class="btn pri" data-a="publish">${snap?'Republish':'Publish'} v${(snap?.ver||0)+1}</button>`;
+  if(!snap)return h+'<p class="note">Nothing published yet.</p>';
+  const stored=snap.files.reduce((s,f)=>s+f.bytes,0),stale=snap.col!==S.col||snap.dataVer!==M.dataVer,rings=S.users.map(u=>({u,r:keyring(u.id)}));
+  const rowsStored=snap.files.filter(f=>!f.col).reduce((s,f)=>s+f.rows,0);
+  h+=`${stale?`<div class="banner warn">${snap.col!==S.col?'The security column changed':'The data changed'} since v${snap.ver}. Republish to split the data again.</div>`:`<div class="banner">v${snap.ver} published at ${snap.at}. Changes to users, groups, roles or the mapping table update keyrings only, with no republish.</div>`}
+  <div class="stat"><div><span class="lbl">Files</span><b>${snap.files.length}</b></div><div><span class="lbl">Keys</span><b>${snap.files.length}</b></div><div><span class="lbl">Rows stored</span><b>${rowsStored.toLocaleString('en-GB')}</b><span class="note">source: ${snap.srcRows.toLocaleString('en-GB')}</span></div><div><span class="lbl">Stored size (approx.)</span><b>${kb(stored)}</b><span class="note">CSV: about ${kb(snap.raw)}</span></div></div>
+  <h2>Keyrings</h2><p class="lead">Each person downloads only the files they hold keys for. Overlapping groups share files; nothing is copied per user.</p>
+  <div class="scroll"><table><thead><tr><th>User</th><th class="n">Files</th><th class="n">Download</th><th class="n">Share of data</th><th>Access</th></tr></thead><tbody>${rings.map(({u,r})=>{const b=r.reduce((s,f)=>s+f.bytes,0);return`<tr><td>${esc(u.name)}</td><td class="n">${r.length}</td><td class="n">${kb(b)}</td><td class="n">${(b/stored*100).toFixed(0)}%</td><td><button class="btn sm" data-a="revoke" data-u="${u.id}">${S.revoked.has(u.id)?'Restore':'Revoke'}</button></td></tr>`}).join('')}</tbody></table></div>
+  <p class="note">Revoking stops the server renewing that person’s keys. Devices hold keys for up to 7 days offline, after which the cached files can’t be opened.</p>
+  <details><summary class="lbl">All ${snap.files.length} files</summary><div class="scroll"><table><thead><tr><th>File</th><th class="n">Rows</th><th class="n">Size</th><th>Key</th></tr></thead><tbody>${snap.files.map(f=>`<tr><td class="mono">${esc(f.name)}</td><td class="n">${f.rows.toLocaleString('en-GB')}</td><td class="n">${kb(f.bytes)}</td><td class="mono">${f.key}…</td></tr>`).join('')}</tbody></table></div></details>`;
+  return h}
+
+/* ================= project files + autosave ================= */
+function toJSON(){return JSON.stringify({app:'gridline',v:2,saved:new Date().toISOString(),
+  model:{name:M.name,rels:M.rels,measures:M.measures.map(({name,expr,fmt})=>({name,expr,fmt})),calcs:M.calcs.map(({table,name,expr})=>({table,name,expr})),pages:M.pages,dataVer:M.dataVer,
+    tables:Object.values(M.tables).map(T=>({name:T.name,src:T.src,auto:!!T.auto,cols:T.cols,rows:T.rows}))},
+  sec:{col:S.col,users:S.users,groups:S.groups,member:Object.fromEntries(Object.entries(S.member).map(([k,v])=>[k,[...v]])),map:Object.fromEntries(Object.entries(S.map).map(([k,v])=>[k,[...v]])),
+    roles:S.roles.map(r=>({...r,groups:[...r.groups],fixed:[...r.fixed],pages:[...r.pages],hidden:[...r.hidden]})),revoked:[...S.revoked]},view:{order:R.order,slicers:Object.fromEntries(Object.entries(R.slicers).map(([p,o])=>[p,Object.fromEntries(Object.entries(o).map(([k,v])=>[k,[...v]]))]))}})}
+function fromJSON(o){if(!o||o.app!=='gridline')throw Error('Not a Gridline project file');const m=o.model;
+  M={name:m.name||'Untitled project',tables:{},rels:m.rels||[],measures:(m.measures||[]).map(x=>({...x})),calcs:m.calcs||[],pages:m.pages?.length?m.pages:[{id:'p1',name:'Page 1',visuals:[]}],dataVer:m.dataVer||1};
+  for(const T of m.tables||[])M.tables[T.name]={...T};const s=o.sec||{};
+  S={col:s.col||'',users:s.users||[],groups:s.groups||[],member:Object.fromEntries(Object.entries(s.member||{}).map(([k,v])=>[k,new Set(v)])),map:Object.fromEntries(Object.entries(s.map||{}).map(([k,v])=>[k,new Set(v)])),
+    roles:(s.roles||[]).map(r=>({...r,groups:new Set(r.groups),fixed:new Set(r.fixed),pages:new Set(r.pages),hidden:new Set(r.hidden)})),revoked:new Set(s.revoked||[])};
+  S.users.forEach(u=>{S.member[u.id]=S.member[u.id]||new Set()});resetView();R.order=o.view?.order||{};for(const[p,ob]of Object.entries(o.view?.slicers||{}))R.slicers[p]=Object.fromEntries(Object.entries(ob).map(([k,v])=>[k,new Set(v)]));computeCalcs()}
+function download(name,text,type){try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);return true}catch(e){toast('Downloads are blocked here. Open index.html on your computer instead.');return false}}
+const readText=f=>f.text?f.text():new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error);r.readAsText(f)});
+async function openProject(f){try{fromJSON(JSON.parse(await readText(f)));R.tab='report';dirty();render();toast('Opened '+f.name)}catch(e){toast('Could not open: '+e.message)}}
+const idb=()=>new Promise((res,rej)=>{try{const q=indexedDB.open('gridline',1);q.onupgradeneeded=()=>q.result.createObjectStore('kv');q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)}catch(e){rej(e)}});
+async function kv(k,v){const db=await idb();return new Promise((res,rej)=>{const tx=db.transaction('kv',v===undefined?'readonly':'readwrite'),st=tx.objectStore('kv'),q=v===undefined?st.get(k):st.put(v,k);tx.oncomplete=()=>res(q.result);tx.onerror=()=>rej(tx.error)})}
+let saveT;function dirty(){clearTimeout(saveT);saveT=setTimeout(async()=>{try{await kv('project',toJSON());$('#status').textContent='Autosaved in this browser · '+new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}catch(e){$('#status').textContent='Autosave unavailable here: use Save'}},900)}
+
+/* ================= render ================= */
+const ro=new ResizeObserver(()=>{drawCharts();scaleSheets()});
+function drawCharts(){for(const c of charts){const el=document.getElementById(c.id);if(el&&el.clientWidth)el.innerHTML=c.kind==='line'?lineSVG(el.clientWidth,el.clientHeight,c.d):colSVG(el.clientWidth,el.clientHeight,c.d,c.v,c.P)}}
+function fillViewAs(){if(viewer!=='author'&&!S.users.some(u=>u.id===viewer))viewer='author';$('#viewas').innerHTML=`<option value="author">Author (you)</option>`+S.users.map(u=>`<option value="${u.id}"${u.id===viewer?' selected':''}>${esc(u.name)}</option>`).join('')}
+function render(keepScroll){memo=new Map();relIdx=new Map();A=accessFor(viewer);charts=[];if(R.mode!=='print')$('#pagesize').textContent='';
+  document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===R.tab));
+  fillViewAs();if(document.activeElement!==$('#projName'))$('#projName').value=M.name;
+  const sy=scrollY,v=$('#view');let h='';
+  if(R.ask)h+=`<div class="banner warn"><b>${R.ask==='new'?'Start a new, empty project?':'Load the sample project?'}</b> This replaces what’s open now. Use Save first if you want to keep it. <span class="row" style="margin-top:6px"><button class="btn sm warn" data-a="askyes">Replace</button><button class="btn sm" data-a="askno">Cancel</button></span></div>`;
+  try{h+=R.tab==='report'?renderReport():R.tab==='model'?renderModel():R.tab==='security'?renderSecurity():renderPublish()}catch(e){console.error(e);h+=`<div class="banner warn">Something went wrong: ${esc(e.message)}</div>`}
+  v.innerHTML=h;ro.disconnect();ro.observe(v);drawCharts();scaleSheets();if(keepScroll)scrollTo(0,sy)}
+
+/* ================= events ================= */
+const VIEW_ONLY=new Set(['page','mode','edit','navedit','xf','clearsel','drill','back','paper','orient','scope','prev','print','export','ask','askno','openproj','saveproj','evis','vedone','ren','deltab','pgdel','pgdel0','newm','editm','newc','editc','ins','edcancel']);
+const role=id=>S.roles.find(r=>r.id===id),tog=(set,v)=>set.has(v)?set.delete(v):set.add(v);
+document.addEventListener('click',e=>{const t=e.target.closest('[data-tab],[data-a]');if(!t||t.tagName==='INPUT'||t.tagName==='SELECT')return;
+  if(t.dataset.tab){R.tab=t.dataset.tab;R.editVis=null;render();return}
+  const d=t.dataset,P=page(R.page),V=()=>P&&P.visuals.find(x=>x.id===R.editVis);
+  switch(d.a){
+    case'page':R.page=d.id;R.drill=null;R.editVis=null;pageAsk=false;break;
+    case'mode':R.mode=d.v;R.edit=false;R.editVis=null;break;
+    case'edit':R.edit=!R.edit;R.editVis=null;R.navEdit=false;break;
+    case'navedit':R.navEdit=!R.navEdit;break;
+    case'mv':{const ids=navPages().map(p=>p.id),i=ids.indexOf(d.id),j=i+(+d.d);if(j<0||j>=ids.length)return;[ids[i],ids[j]]=[ids[j],ids[i]];R.order[viewer]=ids;break}
+    case'sl':{const s=sl(d.p)[d.vis]||(sl(d.p)[d.vis]=new Set());if(!d.v)s.clear();else tog(s,d.v);R.sel[d.p]=null;break}
+    case'xf':{const cur=R.sel[P.id],v=P.visuals.find(x=>x.id===d.vis);R.sel[P.id]=cur&&cur.vis===d.vis&&cur.value===d.v?null:{vis:d.vis,field:v.field,value:d.v};break}
+    case'clearsel':R.sel[P.id]=null;break;
+    case'drill':R.drill={field:d.field,value:d.v,from:R.page};R.page=d.to;R.sel[d.to]=null;R.edit=false;scrollTo(0,0);render();return;
+    case'back':R.page=R.drill.from;R.drill=null;break;
+    case'paper':R.paper=d.v;break;case'orient':R.orient=d.v;break;case'scope':R.printScope=d.v;break;
+    case'print':try{window.print()}catch(x){toast('Printing is blocked in this preview. Open index.html on your computer to print.')}return;
+    case'export':{const v=P.visuals.find(x=>x.id===d.id),td=tableData(v,pageCtx(P,v.id));if(td.err)return;const q=x=>{const s=x==null?'':String(x);return/[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+      const csv=[[...td.cols.map(c=>c.col),...td.ms].map(q).join(','),...td.rows.map(r=>[...r.k,...r.vals.map(x=>x==null?'':typeof x==='number'?+x.toFixed(6):x)].map(q).join(','))].join('\r\n');
+      if(download((vtitle(v)||'table').replace(/[^\w ]+/g,'').trim().replace(/\s+/g,'_')+'.csv','﻿'+csv,'text/csv'))toast('Exported '+td.rows.length+' rows');return}
+    case'addpage':{const p={id:uid('p'),name:'Page '+(M.pages.length+1),visuals:[]};M.pages.push(p);S.roles.forEach(r=>r.pages.add(p.id));R.page=p.id;R.editVis=null;break}
+    case'pghide':P.hidden=!P.hidden;break;
+    case'pgmove':{const i=M.pages.indexOf(P),j=i+(+d.d);if(j<0||j>=M.pages.length)return;[M.pages[i],M.pages[j]]=[M.pages[j],M.pages[i]];break}
+    case'pgdel':pageAsk=true;break;case'pgdel0':pageAsk=false;break;
+    case'pgdel2':M.pages=M.pages.filter(p=>p!==P);S.roles.forEach(r=>r.pages.delete(P.id));M.pages.forEach(p=>p.visuals.forEach(v=>{if(v.drill===P.id)v.drill=''}));pageAsk=false;R.page=M.pages[0]?.id;R.editVis=null;break;
+    case'addvis':{const v={id:uid('v'),type:'bar',w:6,pw:4};normVis(v);P.visuals.push(v);R.editVis=v.id;break}
+    case'evis':R.editVis=R.editVis===d.id?null:d.id;break;
+    case'vedone':R.editVis=null;break;
+    case'rmvis':P.visuals=P.visuals.filter(v=>v.id!==d.id);if(R.sel[P.id]?.vis===d.id)R.sel[P.id]=null;if(R.editVis===d.id)R.editVis=null;break;
+    case'vmove':{const v=V(),i=P.visuals.indexOf(v),j=i+(+d.d);if(!v||j<0||j>=P.visuals.length)return;[P.visuals[i],P.visuals[j]]=[P.visuals[j],P.visuals[i]];break}
+    case'vechip':{const v=V();if(!v)return;const a=v[d.k]=v[d.k]||[];const i=a.indexOf(d.v);if(i>=0)a.splice(i,1);else{if(d.k==='cols'&&a.length&&fld(a[0]).table!==fld(d.v).table){toast('Table columns come from one table: '+fld(a[0]).table);return}a.push(d.v)}break}
+    case'prev':preview=d.t||null;break;
+    case'ren':renaming=d.t;break;
+    case'ren2':{const nv=$('#renameT').value.trim();renaming=null;renameTable(d.t,nv);break}
+    case'deltab':delAsk=d.t;break;
+    case'deltab2':{const n=d.t;delete M.tables[n];M.rels=M.rels.filter(r=>r.from.table!==n&&r.to.table!==n);M.calcs=M.calcs.filter(c=>c.table!==n);if(fld(S.col)?.table===n)S.col='';
+      if(M.tables.Date?.auto&&!Object.values(M.tables).some(T=>!T.auto&&T.cols.some(c=>c.type==='date'))){delete M.tables.Date;M.rels=M.rels.filter(r=>r.to.table!=='Date')}
+      delAsk=null;if(preview===n)preview=null;M.dataVer++;computeCalcs();M.measures.forEach(m=>m.ast=null);break}
+    case'delrel':M.rels.splice(+d.i,1);relMsg='';break;
+    case'addsug':M.rels.push(suggestRels()[+d.i]);relMsg='';break;
+    case'addallsug':M.rels.push(...suggestRels());relMsg='';break;
+    case'addrel':{const f=fld($('#rFrom').value),o=fld($('#rTo').value);
+      if(f.table===o.table)relMsg='Pick columns from two different tables.';else if(!isUnique(M.tables[o.table],o.col))relMsg=o.table+'['+o.col+'] has duplicate values, so it can’t be the one side.';
+      else if(M.rels.some(r=>r.from.table===f.table&&r.to.table===o.table))relMsg='Those tables are already related.';else{M.rels.push({from:f,to:o});relMsg=''}break}
+    case'newm':ed={kind:'m',name:'New measure',expr:'',fmt:'num',i:null};break;
+    case'editm':{const m=M.measures[+d.i];ed={kind:'m',name:m.name,expr:m.expr,fmt:m.fmt,i:+d.i};break}
+    case'newc':{const t=Object.keys(M.tables).find(k=>!M.tables[k].auto)||Object.keys(M.tables)[0];ed={kind:'c',name:'New column',table:t,expr:'',i:null};break}
+    case'editc':{const c=M.calcs[+d.i];ed={kind:'c',name:c.name,table:c.table,expr:c.expr,i:+d.i};break}
+    case'ins':{const ta=$('#fx'),a=ta.selectionStart??ta.value.length,b=ta.selectionEnd??a;ta.value=ta.value.slice(0,a)+d.v+ta.value.slice(b);ed.expr=ta.value;ta.focus();ta.selectionStart=ta.selectionEnd=a+d.v.length;$('#edRes').innerHTML=edPreview();return}
+    case'edsave':{const name=$('#edName').value.trim().replace(/[\[\]]/g,'');if(!name){toast('Give it a name');return}
+      try{parse(ed.expr)}catch(x){$('#edRes').innerHTML=`<div class="err">${esc(x.message)}</div>`;return}
+      if(ed.kind==='m'){if(M.measures.some((m,i)=>m.name===name&&i!==ed.i)){toast('There is already a measure called '+name);return}
+        const o={name,expr:ed.expr,fmt:$('#edFmt').value};if(ed.i==null)M.measures.push(o);else{const old=M.measures[ed.i].name;M.measures[ed.i]=o;
+          if(old!==name){M.measures.forEach(m=>{m.expr=m.expr.split('['+old+']').join('['+name+']')});M.pages.forEach(p=>p.visuals.forEach(v=>{if(v.measure===old)v.measure=name;if(v.cmp===old)v.cmp=name;if(v.measures)v.measures=v.measures.map(x=>x===old?name:x)}))}}
+        M.measures.forEach(m=>m.ast=null)}
+      else{const T=M.tables[ed.table];if(T.cols.some(c=>c.name===name&&!c.calc)){toast(ed.table+' already has a column called '+name);return}
+        const o={name,table:ed.table,expr:ed.expr};if(ed.i==null)M.calcs.push(o);else{const old=M.calcs[ed.i];if(old.name!==name||old.table!==ed.table){const OT=M.tables[old.table];if(OT){OT.cols=OT.cols.filter(x=>x.name!==old.name);OT.rows.forEach(r=>delete r[old.name])}}M.calcs[ed.i]=o}
+        computeCalcs();M.dataVer++}
+      ed=null;break}
+    case'edcancel':ed=null;break;
+    case'eddel':if(ed.kind==='m')M.measures.splice(ed.i,1);else{const c=M.calcs[ed.i],T=M.tables[c.table];M.calcs.splice(ed.i,1);if(T){T.cols=T.cols.filter(x=>x.name!==c.name);T.rows.forEach(r=>delete r[c.name])}M.dataVer++}M.measures.forEach(m=>m.ast=null);ed=null;break;
+    case'adduser':{const n=$('#newUser').value.trim();if(!n)return;const id=uid('u');S.users.push({id,name:n});S.member[id]=new Set();break}
+    case'addgroup':{const n=$('#newGroup').value.trim();if(!n||S.groups.includes(n))return;S.groups.push(n);break}
+    case'deluser':S.users=S.users.filter(u=>u.id!==d.u);delete S.member[d.u];S.revoked.delete(d.u);break;
+    case'delgroup':S.groups=S.groups.filter(g=>g!==d.g);Object.values(S.member).forEach(s=>s.delete(d.g));S.roles.forEach(r=>r.groups.delete(d.g));delete S.map[d.g];break;
+    case'map':{const s=S.map[d.g]||(S.map[d.g]=new Set());tog(s,d.v);break}
+    case'rg':tog(role(d.r).groups,d.v);break;
+    case'rrows':role(d.r).rows=d.v;break;
+    case'rfix':tog(role(d.r).fixed,d.v);break;
+    case'rp':tog(role(d.r).pages,d.v);break;
+    case'rh':tog(role(d.r).hidden,d.v);break;
+    case'delrole':S.roles=S.roles.filter(r=>r.id!==d.r);break;
+    case'addrole':S.roles.push({id:uid('r'),name:'New role',groups:new Set(),rows:S.col?'fixed':'all',fixed:new Set(),pages:new Set(M.pages.map(p=>p.id)),hidden:new Set()});break;
+    case'publish':publish();break;
+    case'revoke':tog(S.revoked,d.u);break;
+    case'ask':R.ask=d.v;scrollTo(0,0);break;case'askno':R.ask=null;break;
+    case'askyes':{const w=R.ask;R.ask=null;if(w==='sample')loadSample();else{M=blankModel();S=blankSec();resetView();R.order={}}R.tab=w==='sample'?'report':'model';break}
+    case'openproj':$('#openFile').click();return;
+    case'saveproj':if(download((M.name||'project').replace(/[^\w -]+/g,'').trim().replace(/\s+/g,'-')+'.gridline.json',toJSON(),'application/json'))toast('Saved a copy to your downloads');return;
+    default:return}
+  if(!VIEW_ONLY.has(d.a))dirty();render(true)});
+document.addEventListener('change',e=>{const t=e.target,d=t.dataset,P=page(R.page);
+  if(t.id==='viewas'){viewer=t.value;R.sel={};R.drill=null;R.edit=false;R.editVis=null;render();return}
+  if(t.id==='projName'){M.name=t.value.trim()||'Untitled project';dirty();return}
+  if(t.id==='openFile'&&t.files[0]){openProject(t.files[0]);t.value='';return}
+  if(t.id==='csv'&&t.files.length){importFiles([...t.files]);t.value='';return}
+  if(d.a==='slsel'){sl(d.p)[d.vis]=new Set(t.value?[t.value]:[]);R.sel[d.p]=null;dirty();render(true);return}
+  if(d.a==='ve'){const v=P.visuals.find(x=>x.id===R.editVis);if(!v)return;let val=t.value;if(['w','pw','top'].includes(d.k))val=+val;v[d.k]=val;if(d.k==='type')normVis(v);if(d.k==='field'&&R.sel[P.id]?.vis===v.id)R.sel[P.id]=null;dirty();render(true);return}
+  if(t.id==='pgName'){P.name=t.value.trim()||P.name;dirty();render(true);return}
+  if(d.a==='ctype'){setType(M.tables[d.t],d.c,t.value);dirty();render(true);return}
+  if(d.a==='mem'){tog(S.member[d.u],d.g);dirty();render(true);return}
+  if(d.a==='rname'){role(d.r).name=t.value;dirty();render(true);return}
+  if(t.id==='secCol'){S.col=t.value;S.map=Object.fromEntries(S.groups.map(g=>[g,new Set()]));S.roles.forEach(r=>r.fixed.clear());dirty();render(true);return}
+  if(t.id==='edFmt'&&ed){ed.fmt=t.value;$('#edRes').innerHTML=edPreview();return}
+  if(t.id==='edTable'&&ed){ed.table=t.value;render(true);return}});
+document.addEventListener('input',e=>{if(e.target.id==='fx'&&ed){ed.expr=e.target.value;$('#edRes').innerHTML=edPreview()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&R.editVis){R.editVis=null;render(true)}
+  if(e.key==='Enter'&&e.target.id==='renameT'){const b=document.querySelector('[data-a=ren2]');if(b)b.click()}
+  if(e.key==='Enter'&&(e.target.id==='newUser'||e.target.id==='newGroup')){document.querySelector(`[data-a=${e.target.id==='newUser'?'adduser':'addgroup'}]`)?.click()}
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();document.querySelector('[data-a=saveproj]').click()}});
+let dragN=0;
+document.addEventListener('dragenter',e=>{if([...(e.dataTransfer?.types||[])].includes('Files')){dragN++;document.body.classList.add('dragging')}});
+document.addEventListener('dragleave',()=>{if(--dragN<=0){dragN=0;document.body.classList.remove('dragging')}});
+document.addEventListener('dragover',e=>{if([...(e.dataTransfer?.types||[])].includes('Files'))e.preventDefault()});
+document.addEventListener('drop',e=>{dragN=0;document.body.classList.remove('dragging');const fs=[...(e.dataTransfer?.files||[])];if(!fs.length)return;e.preventDefault();importFiles(fs)});
+window.addEventListener('beforeprint',()=>{if(R.tab!=='report'||R.mode!=='print'){R.tab='report';R.mode='print';render()}});
+
+/* ================= start ================= */
+(async()=>{let o=null;try{const s=await kv('project');if(s)o=JSON.parse(s)}catch(e){}
+  try{if(o){fromJSON(o);$('#status').textContent='Restored your last session'}else loadSample()}catch(e){loadSample()}render()})();
+}
+</script>
+</body>
+</html>

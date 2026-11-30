@@ -1,0 +1,37 @@
+ClientID,ClientName,Region,Sector
+C001,Ashby Capital,Jersey,Banking
+C002,Belmont Holdings,Jersey,Corporate
+C003,Corbiere Trust,Jersey,Real estate
+C004,Durrell Partners,Jersey,Corporate
+C005,Elizabeth Group,Jersey,Funds
+C006,Fauvic Estates,Jersey,Corporate
+C007,Gorey Capital,Jersey,Banking
+C008,Havre Holdings,Jersey,Funds
+C009,Island Trust,Jersey,Funds
+C010,Jubilee Partners,Jersey,Corporate
+C011,Keppel Group,Jersey,Corporate
+C012,La Rocque Estates,Jersey,Private wealth
+C013,Orgueil Capital,Jersey,Private wealth
+C014,Noirmont Holdings,Jersey,Private wealth
+C015,Ouaisne Trust,Guernsey,Real estate
+C016,Plemont Partners,Guernsey,Real estate
+C017,Queens Group,Guernsey,Real estate
+C018,Rozel Estates,Guernsey,Private wealth
+C019,St Aubin Capital,Guernsey,Private wealth
+C020,Trinity Holdings,Guernsey,Corporate
+C021,Union Trust,Guernsey,Banking
+C022,Vinchelez Partners,Guernsey,Private wealth
+C023,Westmount Group,Guernsey,Funds
+C024,Bouley Estates,UK,Real estate
+C025,Archirondel Capital,UK,Corporate
+C026,Greve Holdings,UK,Banking
+C027,Portelet Trust,UK,Funds
+C028,Bonne Nuit Partners,UK,Corporate
+C029,Le Hocq Group,UK,Funds
+C030,Seymour Estates,UK,Private wealth
+C031,Grosnez Capital,UK,Private wealth
+C032,Sorel Holdings,Luxembourg,Funds
+C033,Victoria Trust,Luxembourg,Funds
+C034,Anne Port Partners,Luxembourg,Real estate
+C035,Ecrehous Group,Luxembourg,Real estate
+C036,Minquiers Estates,Luxembourg,Funds

@@ -1,0 +1,9 @@
+ServiceID,ServiceName,Practice,StdRate
+S01,Fund formation,Funds,420
+S02,Fund administration,Funds,260
+S03,Corporate M&A,Corporate,450
+S04,Banking & finance,Finance,430
+S05,Trusts,Private client,330
+S06,Wills & estates,Private client,280
+S07,Property,Real estate,300
+S08,Litigation,Disputes,400
