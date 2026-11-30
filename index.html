@@ -650,7 +650,8 @@ function fromJSON(o){if(!o||o.app!=='gridline')throw Error('Not a Gridline proje
   S={col:s.col||'',users:s.users||[],groups:s.groups||[],member:Object.fromEntries(Object.entries(s.member||{}).map(([k,v])=>[k,new Set(v)])),map:Object.fromEntries(Object.entries(s.map||{}).map(([k,v])=>[k,new Set(v)])),
     roles:(s.roles||[]).map(r=>({...r,groups:new Set(r.groups),fixed:new Set(r.fixed),pages:new Set(r.pages),hidden:new Set(r.hidden)})),revoked:new Set(s.revoked||[])};
   S.users.forEach(u=>{S.member[u.id]=S.member[u.id]||new Set()});resetView();R.order=o.view?.order||{};for(const[p,ob]of Object.entries(o.view?.slicers||{}))R.slicers[p]=Object.fromEntries(Object.entries(ob).map(([k,v])=>[k,new Set(v)]));computeCalcs()}
-function download(name,text,type){try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);return true}catch(e){toast('Downloads are blocked here. Open index.html on your computer instead.');return false}}
+const framed=(()=>{try{return window.self!==window.top}catch(e){return true}})();
+function download(name,text,type){if(framed){toast('Saving files works when you open index.html on your computer, not in this preview.');return false}try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);return true}catch(e){toast('Downloads are blocked here. Open index.html on your computer instead.');return false}}
 const readText=f=>f.text?f.text():new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error);r.readAsText(f)});
 async function openProject(f){try{fromJSON(JSON.parse(await readText(f)));R.tab='report';dirty();render();toast('Opened '+f.name)}catch(e){toast('Could not open: '+e.message)}}
 const idb=()=>new Promise((res,rej)=>{try{const q=indexedDB.open('gridline',1);q.onupgradeneeded=()=>q.result.createObjectStore('kv');q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)}catch(e){rej(e)}});
@@ -687,7 +688,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-tab],[data
     case'drill':R.drill={field:d.field,value:d.v,from:R.page};R.page=d.to;R.sel[d.to]=null;R.edit=false;scrollTo(0,0);render();return;
     case'back':R.page=R.drill.from;R.drill=null;break;
     case'paper':R.paper=d.v;break;case'orient':R.orient=d.v;break;case'scope':R.printScope=d.v;break;
-    case'print':try{window.print()}catch(x){toast('Printing is blocked in this preview. Open index.html on your computer to print.')}return;
+    case'print':if(framed){toast('Printing works when you open index.html on your computer, not in this preview.');return}try{window.print()}catch(x){toast('Printing is blocked in this preview. Open index.html on your computer to print.')}return;
     case'export':{const v=P.visuals.find(x=>x.id===d.id),td=tableData(v,pageCtx(P,v.id));if(td.err)return;const q=x=>{const s=x==null?'':String(x);return/[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
       const csv=[[...td.cols.map(c=>c.col),...td.ms].map(q).join(','),...td.rows.map(r=>[...r.k,...r.vals.map(x=>x==null?'':typeof x==='number'?+x.toFixed(6):x)].map(q).join(','))].join('\r\n');
       if(download((vtitle(v)||'table').replace(/[^\w ]+/g,'').trim().replace(/\s+/g,'_')+'.csv','﻿'+csv,'text/csv'))toast('Exported '+td.rows.length+' rows');return}
