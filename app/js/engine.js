@@ -157,7 +157,7 @@ const isTimeField=f=>!!f&&(f.table==='Date'||colType(f.table,f.col)==='date'||/^
 
 /* ---------- security ---------- */
 const allCols=()=>Object.values(M.tables).flatMap(T=>T.cols.map(c=>T.name+'['+c.name+']'));
-function accessFor(u){if(u==='author')return{author:true,rows:null,pages:null,hidden:new Set(),roles:['Author']};
+function accessFor(u){if(typeof window!=='undefined'&&window.SRV?.access)return window.SRV.access;if(u==='author')return{author:true,rows:null,pages:null,hidden:new Set(),roles:['Author']};
   const g=S.member[u]||new Set(),roles=S.roles.filter(r=>[...r.groups].some(x=>g.has(x)));
   if(!roles.length||S.revoked.has(u))return{none:true,roles:[],hidden:new Set(),rows:new Set(),pages:new Set()};
   let all=false;const rows=new Set();for(const r of roles){if(r.rows==='all')all=true;else if(r.rows==='fixed')r.fixed.forEach(v=>rows.add(v));else g.forEach(x=>(S.map[x]||[]).forEach(v=>rows.add(v)))}

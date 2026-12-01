@@ -222,27 +222,6 @@ function renderSecurity(){const sc=fld(S.col),vals=sc&&M.tables[sc.table]?sortCa
 /* ================= publish view ================= */
 const hexKey=()=>{const b=new Uint8Array(4);try{crypto.getRandomValues(b)}catch(e){b.forEach((_,i)=>b[i]=Math.random()*256)}return[...b].map(x=>x.toString(16).padStart(2,'0')).join('')};
 const kb=n=>n>=1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
-function publish(){const sc=fld(S.col);if(!sc||!M.tables[sc.table]){toast('Choose a security column in Security first');return}
-  const sec=sc.table,facts=M.rels.filter(r=>r.to.table===sec),files=[],hid=new Set(S.roles.flatMap(r=>[...r.hidden]));
-  const est=(rows,cols)=>rows*cols*4+1500,secRows=M.tables[sec].rows,vals=[...new Set(secRows.map(r=>String(r[sc.col])))];
-  const add=(table,part,rows,colNames)=>{const vis=colNames.filter(c=>!hid.has(table+'['+c+']')),hc=colNames.filter(c=>hid.has(table+'['+c+']'));
-    files.push({name:`${table}/${part}.parquet`,table,part,rows:rows.length,bytes:est(rows.length,vis.length),key:hexKey()});
-    for(const c of hc)files.push({name:`${table}/${part}.${c}.parquet`,table,part,col:table+'['+c+']',rows:rows.length,bytes:est(rows.length,1.3),key:hexKey()})};
-  const done=new Set([sec]);
-  for(const v of vals){const rs=secRows.filter(r=>String(r[sc.col])===v);add(sec,v,rs,M.tables[sec].cols.map(c=>c.name));
-    for(const rel of facts){const T=M.tables[rel.from.table];if(!T)continue;const keys=new Set(rs.map(r=>keyOf(r,rel.to.cols)));done.add(T.name);add(T.name,v,T.rows.filter(r=>keys.has(keyOf(r,rel.from.cols))),T.cols.map(c=>c.name))}}
-  for(const T of Object.values(M.tables))if(!done.has(T.name))add(T.name,'shared',T.rows,T.cols.map(c=>c.name));
-  pub={ver:(pub?.ver||0)+1,col:S.col,dataVer:M.dataVer,files,at:new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}),raw:Object.values(M.tables).reduce((s,T)=>s+T.rows.length*T.cols.length*9,0),srcRows:Object.values(M.tables).reduce((s,T)=>s+T.rows.length,0)}}
-function keyring(u){const a=accessFor(u);if(a.none)return[];return pub.files.filter(f=>(f.part==='shared'||!a.rows||a.rows.has(f.part))&&!(f.col&&a.hidden.has(f.col)))}
-function renderPublish(){let h=`<div class="doc"><h2 style="margin-top:0">Publish (simulated)</h2><p class="lead">Publishing splits each table on the security column${S.col?' ('+esc(S.col)+')':''}, moves hidden columns into their own files, encrypts every file with its own key and uploads it. People get keys, not copies. Nothing leaves this computer yet.</p><button class="btn pri" data-a="cmd" data-c="publish">${pub?'Republish':'Publish'} v${(pub?.ver||0)+1}</button>`;
-  if(!pub)return h+'<p class="note">Nothing published yet.</p></div>';
-  const stored=pub.files.reduce((s,f)=>s+f.bytes,0),stale=pub.col!==S.col||pub.dataVer!==M.dataVer,rings=S.users.map(u=>({u,r:keyring(u.id)})),rowsStored=pub.files.filter(f=>!f.col).reduce((s,f)=>s+f.rows,0);
-  h+=`${stale?`<div class="banner warn">${pub.col!==S.col?'The security column changed':'The data changed'} since v${pub.ver}. Republish to split the data again.</div>`:`<div class="banner">v${pub.ver} published at ${pub.at}. Changes to users, groups, roles or the mapping table update keyrings only.</div>`}
-  <div class="stat"><div><span class="lbl">Files</span><b>${pub.files.length}</b></div><div><span class="lbl">Keys</span><b>${pub.files.length}</b></div><div><span class="lbl">Rows stored</span><b>${rowsStored.toLocaleString('en-GB')}</b><span class="note">source: ${pub.srcRows.toLocaleString('en-GB')}</span></div><div><span class="lbl">Stored size (approx.)</span><b>${kb(stored)}</b><span class="note">CSV: about ${kb(pub.raw)}</span></div></div>
-  <h2>Keyrings</h2><div class="scroll"><table class="gt"><thead><tr><th>User</th><th class="n">Files</th><th class="n">Download</th><th class="n">Share of data</th><th>Access</th></tr></thead><tbody>${rings.map(({u,r})=>{const b=r.reduce((s,f)=>s+f.bytes,0);return`<tr><td>${esc(u.name)}</td><td class="n">${r.length}</td><td class="n">${kb(b)}</td><td class="n">${(b/stored*100).toFixed(0)}%</td><td><button class="btn sm" data-a="revoke" data-u="${u.id}">${S.revoked.has(u.id)?'Restore':'Revoke'}</button></td></tr>`}).join('')}</tbody></table></div>
-  <details><summary class="lbl">All ${pub.files.length} files</summary><div class="scroll"><table class="gt"><thead><tr><th>File</th><th class="n">Rows</th><th class="n">Size</th><th>Key</th></tr></thead><tbody>${pub.files.map(f=>`<tr><td class="mono">${esc(f.name)}</td><td class="n">${f.rows.toLocaleString('en-GB')}</td><td class="n">${kb(f.bytes)}</td><td class="mono">${f.key}…</td></tr>`).join('')}</tbody></table></div></details></div>`;
-  return h}
-
 /* ================= ribbon, rail, page tabs, status bar ================= */
 const CI={home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',contents:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',data:'<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',addrep:'<rect x="3" y="4" width="13" height="16" rx="1"/><path d="M7 15v-3M10 15V9M20 8v8M16 12h8"/>',addsec:'<path d="M3 5h12M3 10h12M3 15h7"/><path d="M18 12v8M14 16h8"/>',link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',refresh:'<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',rule:'<path d="M9 11l2 2 4-4"/><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',new:'<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M12 11v6M9 14h6"/>',open:'<path d="M3 7h6l2 2h10v10H3z"/>',save:'<path d="M5 3h12l2 2v16H5z"/><path d="M8 3v6h8V3M8 21v-7h8v7"/>',saveas:'<path d="M5 3h12l2 2v6"/><path d="M5 3v18h7M8 3v6h8V3"/><path d="M15 20l5-5 2 2-5 5h-2z"/>',
   import:'<rect x="3" y="12" width="18" height="9" rx="1"/><path d="M12 3v11M8 10l4 4 4-4"/>',sample:'<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.6 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>',print:'<path d="M6 9V3h12v6M6 17H3v-8h18v8h-3"/><rect x="6" y="14" width="12" height="7"/>',
@@ -275,7 +254,7 @@ function ribbonCmds(){const v=selVis(),au=A.author,B=(c,l,ic,o={})=>`<button cla
     case'View':return G('Zoom',B('zoom:spread','Spread to fill','spread',{on:R.zoom==='spread',tip:'Stretch the page to fill the window (reading only; editing uses Fit to page)'})+B('zoom:page','Fit to page','fit',{on:R.zoom==='page'})+B('zoom:fit','Fit to width','fitw',{on:R.zoom==='fit'})+['0.5','0.75','1','1.25','1.5'].map(z=>B('zoom:'+z,Math.round(z*100)+'%','zoom',{on:R.zoom===z})).join(''))+G('Layout',B('snap','Snap to grid','grid',{on:R.snap})+B('panetog','Format pane','pane',{on:R.showPane})+B('phone','Phone layout','phone',{on:R.phone}))+G('Mode',web)+G('Share',B('pubview','Published view','present'));
     case'Security':return G('Workspace',B('adduser','Add user','user')+B('addgroup','Add group','group'))+G('Report',B('addrole','Add role','role'));
     case'Publish':return G('Publish',B('publish','Publish','publish'))+G('Web page',B('webpage','Export web page…','globe',{tip:'Save a standalone web page for the person in View as'})+B('pubview','Published view','present'))}return''}
-function renderChrome(){$('#rtabs').innerHTML=`<div class="brand"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5" fill="#1240e0"/><path d="M7 17v-5M12 17V7M17 17v-8" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg><span>just_bi</span></div>${['File',...VIEW_TABS[R.view]].map(t=>`<button class="rt" data-a="rtab" data-v="${t}" aria-pressed="${R.rtab===t}">${t}</button>`).join('')}<span class="sp"></span>`;
+function renderChrome(){$('#rtabs').innerHTML=`<div class="brand"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5" fill="#1240e0"/><path d="M7 17v-5M12 17V7M17 17v-8" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg><span>just_bi</span></div>${['File',...(VIEW_TABS[R.view]||[])].map(t=>`<button class="rt" data-a="rtab" data-v="${t}" aria-pressed="${R.rtab===t}">${t}</button>`).join('')}<span class="sp"></span>`;
   $('#rcmds').innerHTML=ribbonCmds();
   $('#rail').innerHTML=SECTIONS.map(([k,l])=>`<button data-a="view" data-v="${k}" aria-pressed="${R.view===k}" title="${l} view">${ci(k)}<span>${l}</span></button>`).join('');
   if(document.activeElement!==$('#projName'))$('#projName').value=M.name;
@@ -342,7 +321,7 @@ function render(keep){syncRep();memo=new Map();relIdx=new Map();A=accessFor(view
   const ae=document.activeElement,fid=ae&&ae.id&&ae!==document.body&&$('#app').contains(ae)?ae.id:null;let selr=null;try{if(fid&&typeof ae.selectionStart==='number')selr=[ae.selectionStart,ae.selectionEnd]}catch(_){}
   const work=$('#work'),pane=$('#pane'),st={w:[work.scrollLeft,work.scrollTop],p:pane.scrollTop,m:[$('.mdwrap')?.scrollLeft||0,$('.mdwrap')?.scrollTop||0]};
   let h='';if(R.ask)h+=`<div class="doc ask"><b>${R.ask==='new'?'Start a new, empty project?':'Load the sample project?'}</b> This replaces what’s open now. Save first if you want to keep it. <span class="row" style="margin-top:8px"><button class="btn sm warn" data-a="askyes">Replace</button><button class="btn sm" data-a="askno">Cancel</button></span></div>`;
-  try{h+=R.view==='report'?renderReport():R.view==='contents'?renderContents():R.view==='data'?renderData():R.view==='model'?renderModel():R.view==='security'?renderSecurity():renderPublish()}catch(e){console.error(e);h+=`<div class="doc"><div class="banner warn">Something went wrong: ${esc(e.message)}</div></div>`}
+  try{h+=window.SRV&&SRV_VIEWS.includes(R.view)?srvRender():R.view==='report'?renderReport():R.view==='contents'?renderContents():R.view==='data'?renderData():R.view==='model'?renderModel():R.view==='security'?renderSecurity():renderPublish()}catch(e){console.error(e);h+=`<div class="doc"><div class="banner warn">Something went wrong: ${esc(e.message)}</div></div>`}
   work.className='work v-'+R.view+(R.view==='report'&&R.mode==='print'?' printing':'');work.innerHTML=h;let ph='';try{ph=renderPane()}catch(e){console.error(e);ph=errBox(e.message)}pane.innerHTML=ph;pane.hidden=!ph;
   renderChrome();scaleCanvas();scaleSheets();drawCharts();updZoom();syncHash();if(R.view==='report'&&!R.edit&&!A.none)pushRecent(M.cur,R.page);
   if(keep){work.scrollLeft=st.w[0];work.scrollTop=st.w[1];pane.scrollTop=st.p;const md=$('.mdwrap');if(md){md.scrollLeft=st.m[0];md.scrollTop=st.m[1]}}
@@ -355,7 +334,7 @@ let spT;const ro=new ResizeObserver(()=>{const wk=$('#work'),narrow=wk.clientWid
 /* ================= commands ================= */
 function alignSel(c){const P=page(R.page),v=selVis();if(!v)return;pushUndo();const m=16;
   if(c==='alL')v.x=m;if(c==='alC')v.x=Math.round((P.cw-v.w)/2);if(c==='alR')v.x=P.cw-v.w-m;if(c==='alT')v.y=m;if(c==='alM')v.y=Math.round((P.ch-v.h)/2);if(c==='alB')v.y=P.ch-v.h-m;dirty()}
-function setView(v){R.view=v;if(!VIEW_TABS[v].includes(R.rtab))R.rtab=VIEW_TABS[v][0];R.dd=null;if(v!=='report')R.editVis=null;if(v!=='contents')R.cedit=false}
+function setView(v){R.view=v;const vt=VIEW_TABS[v]||['File'];if(!vt.includes(R.rtab))R.rtab=vt[0];R.dd=null;if(v!=='report')R.editVis=null;if(v!=='contents')R.cedit=false}
 function runCmd(c){const P=page(R.page),v=selVis();
   if(c.startsWith('add:')){if(!A.author)return;setView('report');R.mode='web';R.edit=true;R.pub=false;R.rtab='Insert';pushUndo();let p=currentPage()||P;if(c==='add:block'&&!p.tooltip){p=tooltipPage(true);R.page=p.id}const nv=addVisual(p,c.slice(4));R.editVis=nv.id;R.ptab='build';dirty();render(true);
     setTimeout(()=>document.querySelector(`.vis[data-id="${nv.id}"]`)?.scrollIntoView({block:'nearest',behavior:'smooth'}),60);return}
@@ -387,7 +366,7 @@ function runCmd(c){const P=page(R.page),v=selVis();
     case'snap':R.snap=!R.snap;break;case'panetog':R.showPane=!R.showPane;break;case'phone':R.phone=!R.phone;if(R.phone)R.edit=false;setView('report');break;
     case'adduser':case'addgroup':setView('security');render();setTimeout(()=>$(c==='adduser'?'#newUser':'#newGroup')?.focus(),30);return;
     case'addrole':pushUndo();S.roles.push({id:uid('r'),name:'New role',groups:new Set(),rows:S.col?'fixed':'all',fixed:new Set(),pages:new Set(everyPage().map(p=>p.id)),hidden:new Set()});setView('security');dirty();break;
-    case'publish':setView('publish');publish();break;
+    case'publish':setView('publish');if(PUB.me&&PUB.priv)doPublish();break;
     case'pubview':setView('report');R.mode='web';R.edit=false;R.editVis=null;R.pub=true;R.vmenu=null;break;
     case'webpage':exportWebPage();return;
     case'tippage':{if(!A.author)return;pushUndo();const had=!!tooltipPage(false),tp=tooltipPage(true);if(!had){const b=addVisual(tp,'block');b.title='Block 1';R.editVis=b.id}setView('report');R.mode='web';R.edit=true;R.pub=false;R.page=tp.id;dirty();break}}
@@ -402,7 +381,7 @@ document.addEventListener('click',e=>{
   if(R.vmenu&&!e.target.closest('.vpop,[data-a=vmenu]')){R.vmenu=null;render(true);if(!e.target.closest('[data-a]'))return}
   const t=e.target.closest('[data-a]');if(!t||t.tagName==='INPUT'||t.tagName==='SELECT'||t.tagName==='TEXTAREA'||t.disabled)return;
   const d=t.dataset,P=page(R.page),V=selVis();
-  if(contentsClick(d.a,d,e)||dataClick(d.a,d,e))return;
+  if(contentsClick(d.a,d,e)||dataClick(d.a,d,e)||publishClick(d.a,d))return;
   if(MUT.has(d.a))pushUndo(d.a+(d.k||''));
   switch(d.a){
     case'cmd':runCmd(d.c);return;
@@ -486,7 +465,7 @@ document.addEventListener('click',e=>{
   if(MUT.has(d.a))dirty();render(true)});
 const num=t=>t.type==='number'||t.type==='range'?(t.value===''?'':+t.value):t.value;
 document.addEventListener('change',e=>{const t=e.target,d=t.dataset,P=page(R.page),V=selVis();
-  if(contentsChange(d.a,d,t)||dataChange(d.a,d,t))return;
+  if(contentsChange(d.a,d,t)||dataChange(d.a,d,t)||publishChange(d.a,d,t))return;
   if(t.id==='viewas'){viewer=t.value;R.sel={};R.drill=null;R.edit=false;R.editVis=null;R.dd=null;render();return}
   if(t.id==='projName'){pushUndo('name');M.name=t.value.trim()||'Untitled project';dirty();renderChrome();return}
   if(t.id==='openFile'&&t.files[0]){importFiles([t.files[0]]);t.value='';return}
@@ -557,6 +536,7 @@ if(NATIVE){NATIVE.onMenu(c=>{if(c==='undo'||c==='redo'){if(inField(document.acti
   NATIVE.onOpenPath(o=>openProjectText(o.text,o.path,o.path))}
 
 /* ================= start ================= */
-(async()=>{if(window.JUSTBI_PUBLISHED){try{const o=JSON.parse($('#justbi-project').textContent);fromJSON(o);const pv=o.published?.viewer;viewer=pv&&pv!=='author'&&S.users.some(u=>u.id===pv)?pv:'author'}catch(e){console.error(e);M=blankModel();S=blankSec();resetView()}R.pub=true;R.locked=true;R.view=CW().sections.reduce((n,s)=>n+s.tiles.filter(t=>t.ok&&!t.hidden).length,0)>1?'contents':'report';if(location.hash)applyHash();render();ro.observe($('#work'));return}
+(async()=>{if(window.JUSTBI_SERVER){ro.observe($('#work'));return srvBoot()}
+  if(window.JUSTBI_PUBLISHED){try{const o=JSON.parse($('#justbi-project').textContent);fromJSON(o);const pv=o.published?.viewer;viewer=pv&&pv!=='author'&&S.users.some(u=>u.id===pv)?pv:'author'}catch(e){console.error(e);M=blankModel();S=blankSec();resetView()}R.pub=true;R.locked=true;R.view=CW().sections.reduce((n,s)=>n+s.tiles.filter(t=>t.ok&&!t.hidden).length,0)>1?'contents':'report';if(location.hash)applyHash();render();ro.observe($('#work'));return}
   let o=null;try{const s=await kv('project');if(s)o=JSON.parse(s)}catch(e){}
   try{if(o){fromJSON(o);setStatus('Restored your last session')}else loadSample()}catch(e){console.error(e);loadSample()}setView('contents');if(location.hash&&location.hash!=='#/')applyHash();render();ro.observe($('#work'))})();

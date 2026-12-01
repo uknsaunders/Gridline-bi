@@ -1,0 +1,27 @@
+# just_bi server with automatic HTTPS (Caddy).
+# 1. Point a DNS name at this machine, e.g. reports.example.com
+# 2. JUSTBI_DOMAIN=reports.example.com docker compose up -d
+# 3. docker compose logs justbi   (shows the one-time setup link)
+services:
+  justbi:
+    build: .
+    restart: unless-stopped
+    environment:
+      PUBLIC_URL: https://${JUSTBI_DOMAIN:-localhost}
+      # FRAME_ANCESTORS: "'self' https://yourcompany.sharepoint.com"
+    volumes:
+      - justbi-data:/data
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${JUSTBI_DOMAIN:-localhost} --to justbi:8787
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy-data:/data
+    depends_on:
+      - justbi
+volumes:
+  justbi-data:
+  caddy-data:

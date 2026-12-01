@@ -383,6 +383,24 @@ body.published .cnt{padding:28px 24px 70px}
 label.chk{display:flex;align-items:center;gap:6px;font-size:13px}
 .pbody textarea{width:100%;font:inherit;border:1px solid var(--line);border-radius:6px;padding:6px;background:var(--bg);color:var(--ink)}
 .work.v-data{background:var(--bg)}
+/* ---------- server: sign-in, viewer, manage ---------- */
+body.srvmode .rtop,body.srvmode .rcmds,body.srvmode .rail,body.srvmode .pane,body.srvmode .statusbar{display:none!important}
+body.srvmode .work{padding:0}
+.work.v-signin,.work.v-srvsetup,.work.v-srvinvite{background:var(--zone)}
+.authw{min-height:100%;display:grid;place-items:center;padding:30px 16px}
+.authc{width:min(420px,100%);background:var(--bg);border-radius:14px;padding:26px 28px;box-shadow:0 8px 30px rgba(0,0,40,.12),0 0 0 1px rgba(0,0,40,.05);display:flex;flex-direction:column;gap:12px}
+.authc h1{margin:4px 0 0;font-size:22px}.authc label.full{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mut)}
+.authc input[type=email],.authc input[type=password],.authc input[type=text]{min-height:40px;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font:inherit;color:var(--ink);background:var(--bg)}
+.authc .btn.pri{min-height:42px;font-size:15px}.brand.big{display:flex;align-items:center;gap:8px;font-weight:700;font-size:18px}
+.cright{display:flex;flex-direction:column;align-items:flex-end;gap:8px}.cuser{display:flex;gap:14px;align-items:center;font-size:13px;color:var(--mut)}
+#busy{position:fixed;inset:auto 50% 50% auto;transform:translate(50%,50%);background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:10px;z-index:200000;box-shadow:0 8px 30px rgba(0,0,0,.3)}
+.work.v-manage{background:var(--zone)}.mg .doc{margin:0 0 16px}.mg h3{margin:12px 0 4px;font-size:14px}
+.mglist{margin:0;padding-left:22px}.mglist li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 0;border-bottom:1px solid var(--line)}.mglist li.hid span:first-child{opacity:.5;text-decoration:line-through}
+.linkbox{width:min(520px,100%);min-height:30px;border:1px solid var(--line);border-radius:6px;padding:3px 8px;font:12.5px ui-monospace,Consolas,monospace;background:var(--zone);color:var(--ink)}
+.embedbox{width:100%;font:12.5px ui-monospace,Consolas,monospace;border:1px solid var(--line);border-radius:6px;padding:6px;background:var(--zone);color:var(--ink)}
+.pemail{min-height:30px;border:1px solid var(--line);border-radius:6px;padding:2px 8px;width:220px;background:var(--bg);color:var(--ink)}
+body.embed .cnt{padding-top:16px}
+a.btn{text-decoration:none;color:var(--ink);display:inline-flex;align-items:center}
 
 </style>
 <style id="pagesize"></style>
@@ -563,7 +581,7 @@ const isTimeField=f=>!!f&&(f.table==='Date'||colType(f.table,f.col)==='date'||/^
 
 /* ---------- security ---------- */
 const allCols=()=>Object.values(M.tables).flatMap(T=>T.cols.map(c=>T.name+'['+c.name+']'));
-function accessFor(u){if(u==='author')return{author:true,rows:null,pages:null,hidden:new Set(),roles:['Author']};
+function accessFor(u){if(typeof window!=='undefined'&&window.SRV?.access)return window.SRV.access;if(u==='author')return{author:true,rows:null,pages:null,hidden:new Set(),roles:['Author']};
   const g=S.member[u]||new Set(),roles=S.roles.filter(r=>[...r.groups].some(x=>g.has(x)));
   if(!roles.length||S.revoked.has(u))return{none:true,roles:[],hidden:new Set(),rows:new Set(),pages:new Set()};
   let all=false;const rows=new Set();for(const r of roles){if(r.rows==='all')all=true;else if(r.rows==='fixed')r.fixed.forEach(v=>rows.add(v));else g.forEach(x=>(S.map[x]||[]).forEach(v=>rows.add(v)))}
@@ -1281,6 +1299,63 @@ ${src.js.map(j=>`<script>${j.replace(/<\/script/gi,'<\\/script')}<\/script>`).jo
 </script>
 <script>
 'use strict';
+/* just_bi encrypted files (.jbd dataset, .jbr report) and user keys.
+   File: "JBF1" | uint32 header length | header JSON | sections.
+   Each section is AES-256-GCM encrypted (gzip first) with its own random key.
+   header.keys[user][section] = that key wrapped with the user's RSA-OAEP public key.
+   Passwords never leave the device: one PBKDF2 derivation signs in, a different one unlocks the private key.
+   Works in browsers and in Node 18+ (globalThis.crypto). */
+(function(root){
+const C=globalThis.crypto||(typeof require==='function'?require('crypto').webcrypto:null),SUB=C.subtle,enc=new TextEncoder(),dec=new TextDecoder(),MAGIC='JBF1',ITER=310000;
+const b64=u=>{u=u instanceof Uint8Array?u:new Uint8Array(u);let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)};
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const rand=n=>C.getRandomValues(new Uint8Array(n));
+async function gz(u,inflate){if(typeof CompressionStream==='undefined')return u;const s=new Blob([u]).stream().pipeThrough(inflate?new DecompressionStream('gzip'):new CompressionStream('gzip'));return new Uint8Array(await new Response(s).arrayBuffer())}
+/* ---------- passwords and user keys ---------- */
+async function pbkdf(pw,salt,info){const k=await SUB.importKey('raw',enc.encode(info+':'+pw),'PBKDF2',false,['deriveBits']);return new Uint8Array(await SUB.deriveBits({name:'PBKDF2',salt,iterations:ITER,hash:'SHA-256'},k,256))}
+async function authProof(pw,saltAuth){return[...await pbkdf(pw,unb64(saltAuth),'auth')].map(x=>x.toString(16).padStart(2,'0')).join('')}
+async function encKey(pw,saltEnc){return SUB.importKey('raw',await pbkdf(pw,unb64(saltEnc),'enc'),'AES-GCM',false,['encrypt','decrypt'])}
+async function aesSeal(key,data){const iv=rand(12),ct=new Uint8Array(await SUB.encrypt({name:'AES-GCM',iv},key,data)),o=new Uint8Array(12+ct.length);o.set(iv);o.set(ct,12);return o}
+async function aesOpen(key,data){return new Uint8Array(await SUB.decrypt({name:'AES-GCM',iv:data.subarray(0,12)},key,data.subarray(12)))}
+const RSA={name:'RSA-OAEP',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'};
+/* new account: returns what the server stores (no secrets) plus the unlocked private key */
+async function newAccount(pw){const saltAuth=b64(rand(16)),saltEnc=b64(rand(16)),kp=await SUB.generateKey(RSA,true,['encrypt','decrypt']);
+  const pub=b64(await SUB.exportKey('spki',kp.publicKey)),pk=new Uint8Array(await SUB.exportKey('pkcs8',kp.privateKey)),encPriv=b64(await aesSeal(await encKey(pw,saltEnc),pk));
+  const priv=await SUB.importKey('pkcs8',pk,{name:'RSA-OAEP',hash:'SHA-256'},false,['decrypt']);
+  return{saltAuth,saltEnc,auth:await authProof(pw,saltAuth),pub,encPriv,priv}}
+async function unlock(pw,saltEnc,encPriv){const pk=await aesOpen(await encKey(pw,saltEnc),unb64(encPriv));return SUB.importKey('pkcs8',pk,{name:'RSA-OAEP',hash:'SHA-256'},false,['decrypt'])}
+async function rewrap(pw,newPw,a){/* change password: same key pair, new salts */const pk=await aesOpen(await encKey(pw,a.saltEnc),unb64(a.encPriv)),saltAuth=b64(rand(16)),saltEnc=b64(rand(16));
+  return{saltAuth,saltEnc,auth:await authProof(newPw,saltAuth),encPriv:b64(await aesSeal(await encKey(newPw,saltEnc),pk))}}
+const pubKey=s=>SUB.importKey('spki',unb64(s),{name:'RSA-OAEP',hash:'SHA-256'},false,['encrypt']);
+async function wrapFor(pubB64,raw){return b64(await SUB.encrypt({name:'RSA-OAEP'},await pubKey(pubB64),raw))}
+async function unwrap(priv,w){return new Uint8Array(await SUB.decrypt({name:'RSA-OAEP'},priv,unb64(w)))}
+/* ---------- container ---------- */
+function pack(header,blobs){const hb=enc.encode(JSON.stringify(header)),total=8+hb.length+blobs.reduce((n,b)=>n+b.length,0),o=new Uint8Array(total);
+  o.set(enc.encode(MAGIC));new DataView(o.buffer).setUint32(4,hb.length,true);o.set(hb,8);let p=8+hb.length;for(const b of blobs){o.set(b,p);p+=b.length}return o}
+function readHeader(bytes){bytes=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes);if(dec.decode(bytes.subarray(0,4))!==MAGIC)throw Error('Not a just_bi encrypted file');
+  const n=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength).getUint32(4,true);return{header:JSON.parse(dec.decode(bytes.subarray(8,8+n))),body:8+n,bytes}}
+/* build: sections [{id,data}] ; access {userId:{pub,secs:[ids]}} */
+async function build(meta,sections,access){const keys={},blobs=[],secs=[];let off=0;
+  for(const s of sections){const raw=rand(32),k=await SUB.importKey('raw',raw,'AES-GCM',false,['encrypt']),pt=await gz(enc.encode(JSON.stringify(s.data))),ct=await aesSeal(k,pt);
+    keys[s.id]=raw;secs.push({id:s.id,off,len:ct.length});off+=ct.length;blobs.push(ct)}
+  const kr={};for(const[u,a]of Object.entries(access||{})){if(!a.pub)continue;kr[u]={};for(const id of a.secs)if(keys[id])kr[u][id]=await wrapFor(a.pub,keys[id])}
+  return{bytes:pack({...meta,fmt:1,sections:secs,keys:kr},blobs),keys}}
+/* server side: keep only what one user can open */
+function trimFor(bytes,user,extra){const{header,body,bytes:b}=readHeader(bytes),kr={...(header.keys?.[user]||{}),...(extra||{})},secs=header.sections.filter(s=>kr[s.id]);let off=0;
+  const ns=secs.map(s=>{const o={id:s.id,off,len:s.len};off+=s.len;return o});return pack({...header,sections:ns,keys:{[user]:kr}},secs.map(s=>b.subarray(body+s.off,body+s.off+s.len)))}
+/* viewer: decrypt every section the user holds a key for */
+async function open(bytes,user,priv){const{header,body,bytes:b}=readHeader(bytes),kr=header.keys?.[user]||{},out={};
+  for(const s of header.sections){if(!kr[s.id])continue;const k=await SUB.importKey('raw',await unwrap(priv,kr[s.id]),'AES-GCM',false,['decrypt']);
+    out[s.id]=JSON.parse(dec.decode(await gz(await aesOpen(k,b.subarray(body+s.off,body+s.off+s.len)),true)))}return{header,sections:out}}
+/* author: re-wrap section keys the author holds for another user's public key */
+async function grant(header,author,priv,pubB64,secIds){const kr=header.keys?.[author]||{},o={};for(const id of secIds){if(!kr[id])continue;o[id]=await wrapFor(pubB64,await unwrap(priv,kr[id]))}return o}
+async function sha256(bytes){return[...new Uint8Array(await SUB.digest('SHA-256',bytes))].map(x=>x.toString(16).padStart(2,'0')).join('')}
+const api={b64,unb64,newAccount,unlock,rewrap,authProof,build,readHeader,trimFor,open,grant,wrapFor,sha256,pack};
+if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.JBC=api})(typeof window!=='undefined'?window:globalThis);
+
+</script>
+<script>
+'use strict';
 /* Data view: recorded cleaning steps (replayed on every refresh) and data quality checks */
 let PREP={};            // table name -> {src, path, raw:[[...]], steps:[], rules:[], lastCount, loadedAt, pending, err, issues, quar, stats}
 const NULLS_DEFAULT='N/A, n/a, NA, -, --, #N/A, NULL, null, None, (blank)';
@@ -1581,7 +1656,7 @@ function renderContents(){const C=CW(),ed=R.cedit&&A.author&&!R.pub&&!window.SRV
   const vis=t=>(ed||(t.ok&&!t.hidden))&&(!q||(t.title+' '+t.desc+' '+(t.pageName||'')).toLowerCase().includes(q));
   const all=C.sections.flatMap(s=>s.tiles),rec=!ed&&!q?getRecent().map(x=>{const t=all.find(t=>t.report===x.report&&t.ok&&!t.hidden&&!t.page);return t?{...t,id:t.id,pageName:''}:null}).filter(Boolean).slice(0,4):[];
   let h=`<div class="cnt"><header class="chead"><div><h1>${ed?`<input class="ctitle" data-a="cset" data-k="title" value="${esc(M.contents.title||'')}" placeholder="${esc(M.name)}">`:esc(C.title||'Reports')}</h1>${C.asOf?`<p>${esc(asOfText(C.asOf))}</p>`:''}</div>
-    <label class="csearch">${ci('zoom')}<input id="cq" type="search" placeholder="Search reports" value="${esc(R.cq||'')}" data-a="cq" aria-label="Search reports"></label></header>`;
+    <div class="cright">${window.SRV?srvUserStrip():''}<label class="csearch">${ci('zoom')}<input id="cq" type="search" placeholder="Search reports" value="${esc(R.cq||'')}" data-a="cq" aria-label="Search reports"></label></div></header>`;
   if(ed)h+=`<div class="banner">Editing the contents page. Drag tiles to reorder them or move them between sections; select a tile to change its title, description, page and filters.</div>`;
   if(rec.length)h+=`<section class="csec"><h2>Recent</h2><div class="ctiles">${rec.map(t=>tileHTML(t)).join('')}</div></section>`;
   let shown=0;
@@ -1660,7 +1735,7 @@ document.addEventListener('drop',e=>{const id=e.dataTransfer?.getData('text/jb-t
 /* ---------- web addresses: #/ contents, #/r/<report>/<page> ---------- */
 let lastHash=null;
 function routeHash(){if(R.view==='contents')return'#/';if(R.view==='report')return`#/r/${M.cur||''}/${R.page||''}`;return'#/'+R.view}
-function syncHash(){const h=routeHash();if(h===lastHash||location.hash===h){lastHash=h;return}
+function syncHash(){if(window.SRV&&(!SRV.priv||SRV_VIEWS.includes(R.view)&&R.view!=='manage'))return;const h=routeHash();if(h===lastHash||location.hash===h){lastHash=h;return}
   const nav=lastHash!=null&&(/^#\/(r\/|$)/.test(h)&&/^#\/(r\/|$)/.test(lastHash||''));lastHash=h;
   try{if(nav)history.pushState(null,'',h);else history.replaceState(null,'',h)}catch(e){}}
 function applyHash(){const h=location.hash||'';if(h===lastHash)return;lastHash=h;let m;
@@ -1669,6 +1744,243 @@ function applyHash(){const h=location.hash||'';if(h===lastHash)return;lastHash=h
   if(m=/^#\/r\/([^/]+)\/?([^/?]*)/.exec(h)){if(M.reports?.some(r=>r.id===m[1])){switchReport(m[1],m[2]||null);setView('report');render()}return}
   if(m=/^#\/(data|model|security|publish)$/.exec(h)){setView(m[1]);render()}}
 window.addEventListener('popstate',applyHash);window.addEventListener('hashchange',applyHash);
+
+</script>
+<script>
+'use strict';
+/* just_bi served from a just_bi server: sign-in, invitations, the contents page, opening encrypted reports, and Manage for authors */
+const SRV_VIEWS=['signin','srvsetup','srvinvite','manage'];
+async function srvApi(base,token,p,method='GET',body,bin){
+  const o={method,headers:{}};if(token)o.headers.Authorization='Bearer '+token;
+  if(body instanceof Uint8Array){o.body=body;o.headers['Content-Type']='application/octet-stream'}else if(body!==undefined){o.body=JSON.stringify(body);o.headers['Content-Type']='application/json'}
+  let r;try{r=await fetch(base+p,o)}catch(e){throw Error('Can’t reach the server'+(base?' at '+base:''))}
+  if(!r.ok){let m='';try{m=(await r.json()).error}catch(e){}const er=Error(m||('Server error '+r.status));er.status=r.status;throw er}
+  return bin?new Uint8Array(await r.arrayBuffer()):r.json()}
+const sapi=(p,m,b,bin)=>srvApi('',window.SRV.token,p,m,b,bin);
+/* keep the unlocked private key on this device (as a non-exportable key) when "remember me" is ticked */
+async function keyStore(k,v){try{return await kv(k,v)}catch(e){return null}}
+
+/* ---------- start ---------- */
+async function srvBoot(){window.SRV={token:null,me:null,priv:null,contents:null,ds:null,reps:{},access:null,msg:''};document.body.classList.add('srvmode');
+  if(new URLSearchParams(location.search).has('embed'))document.body.classList.add('embed');
+  M=blankModel();ensureWorkspace();S=blankSec();resetView();R.pub=true;R.locked=true;
+  let m;if(m=/^\/setup\/([\w-]+)$/.exec(location.pathname)){SRV.setupToken=m[1];R.view='srvsetup';return render()}
+  if(m=/^\/invite\/([\w-]+)$/.exec(location.pathname)){SRV.inviteToken=m[1];R.view='srvinvite';try{SRV.invitee=await sapi('/api/invite/check','POST',{token:m[1]})}catch(e){SRV.msg=e.message}return render()}
+  const tok=localStorage.getItem('justbi.token')||sessionStorage.getItem('justbi.token');
+  if(tok){SRV.token=tok;try{SRV.me=await sapi('/api/me');SRV.priv=await keyStore('priv:'+SRV.me.id)||null}catch(e){SRV.token=null}}
+  if(SRV.token&&SRV.priv)return srvHome();if(SRV.token&&SRV.me){SRV.unlockOnly=true}R.view='signin';render()}
+async function srvSignedIn(r,pw,remember,priv){SRV.token=r.token;SRV.me=r.me;SRV.priv=priv||await JBC.unlock(pw,r.me.saltEnc,r.me.encPriv);
+  (remember?localStorage:sessionStorage).setItem('justbi.token',r.token);if(remember)await keyStore('priv:'+r.me.id,SRV.priv);
+  if(location.pathname!=='/'){history.replaceState(null,'','/'+location.search+location.hash)}SRV.msg='';return srvHome()}
+async function srvHome(){try{SRV.contents=await sapi('/api/contents')}catch(e){if(e.status===401)return srvSignOut();SRV.contents={title:'Reports',sections:[]};SRV.msg=e.message}
+  const h=location.hash;if(/^#\/r\//.test(h)){lastHash=null;return srvRoute(h)}if(h==='#/manage'&&SRV.me.role==='author')return srvManage();R.view='contents';render()}
+async function srvSignOut(){localStorage.removeItem('justbi.token');sessionStorage.removeItem('justbi.token');if(SRV.me)await keyStore('priv:'+SRV.me.id,null);
+  Object.assign(SRV,{token:null,me:null,priv:null,contents:null,ds:null,reps:{},access:null,unlockOnly:false});M=blankModel();ensureWorkspace();R.view='signin';try{history.replaceState(null,'','/'+location.search)}catch(e){}render()}
+
+/* ---------- opening a report ---------- */
+function assemble(o){const m=o.sections.m,tables={},have=new Set(Object.keys(o.sections));
+  for(const t of m.tables)tables[t.name]={name:t.name,cols:t.cols.map(c=>({...c})),rows:[],auto:!!t.auto,src:''};
+  for(const X of m.rowsecs){const sec=o.sections[X];if(!sec)continue;for(const[T,rows]of Object.entries(sec)){if(!tables[T])continue;
+    for(const[cid,[t,c,x]]of Object.entries(m.colsecs))if(x===X&&t===T&&o.sections[cid]){const vals=o.sections[cid];rows.forEach((r,i)=>{r[c]=vals[i]})}
+    for(const r of rows)tables[T].rows.push(r)}}
+  const hidden=new Set(m.restricted.filter(k=>!Object.entries(m.colsecs).some(([cid,[t,c]])=>`${t}[${c}]`===k&&have.has(cid))));
+  return{m,tables,hidden}}
+async function srvDataset(){const id=SRV.contents.dataset;if(SRV.ds?.id===id)return SRV.ds;const b=await sapi('/api/files/'+id+'/mine','GET',undefined,true);SRV.ds={id,...assemble(await JBC.open(b,SRV.me.id,SRV.priv))};return SRV.ds}
+async function srvReport(rid){if(SRV.reps[rid])return SRV.reps[rid];const b=await sapi('/api/files/rp_'+rid+'/mine','GET',undefined,true),o=await JBC.open(b,SRV.me.id,SRV.priv),r=o.sections.r;
+  const pages=r.pages.map(id=>o.sections[id]).filter(Boolean);return SRV.reps[rid]={id:rid,name:r.name,desc:r.desc||'',theme:r.theme,pages}}
+async function srvOpenReport(rid,pid,filters){if(!SRV.priv)return;showBusy('Opening report…');
+  try{const ds=await srvDataset(),rep=await srvReport(rid),m=ds.m;
+    if(!M.reports||M.cur!==rid||M.tables!==ds.tables){
+      M={name:SRV.contents.title,tables:ds.tables,rels:m.rels.map(normRel),measures:m.measures.map(x=>({...x})),calcs:m.calcs||[],pages:rep.pages,dataVer:(M.dataVer||1)+1,theme:rep.theme,layout:{},reports:[rep],cur:rid,contents:{title:'',sections:[]},loadedAt:m.loadedAt};
+      for(const P of rep.pages){P.fmt=P.fmt||{};migrateLayout(P);P.visuals.forEach(normVis)}
+      SRV.access={author:false,rows:null,pages:new Set(rep.pages.map(p=>p.id)),hidden:ds.hidden,roles:[]};computeCalcs();R.sel={};R.drill=null;R.dd=null}
+    R.page=pid&&rep.pages.some(p=>p.id===pid)?pid:(rep.pages.find(p=>!p.hidden&&!p.tooltip)||rep.pages[0])?.id;
+    if(pid&&filters)R.slicers[pid]=slFrom({[pid]:filters})[pid];R.view='report';R.mode='web';hideBusy();render()}
+  catch(e){hideBusy();if(e.status!==403)console.error(e);toast(e.status===403?'Your access to this report hasn’t been set up yet. The author needs to publish or give access.':'Couldn’t open the report: '+e.message);if(e.status===401)srvSignOut()}}
+function srvRoute(h){let m;if(!SRV.priv)return;if(!h||h==='#/'||h==='#'){R.view='contents';return render()}
+  if(h==='#/manage'&&SRV.me?.role==='author')return srvManage();
+  if(m=/^#\/r\/([^/]+)\/?([^/?]*)/.exec(h))return srvOpenReport(m[1],m[2]||null)}
+function showBusy(t){let b=$('#busy');if(!b){b=document.createElement('div');b.id='busy';document.body.appendChild(b)}b.textContent=t;b.hidden=false}
+function hideBusy(){const b=$('#busy');if(b)b.hidden=true}
+function srvUserStrip(){if(!window.SRV?.me)return'';return`<div class="cuser"><span>${esc(SRV.me.name)}</span>${SRV.me.role==='author'?'<button class="lnk" data-a="srvmanage">Manage</button>':''}<button class="lnk" data-a="srvout">Sign out</button></div>`}
+
+/* ---------- sign-in, first author, invitations ---------- */
+function authCard(title,inner,foot=''){return`<div class="authw"><form class="authc" data-form="${R.view}" autocomplete="on"><div class="brand big"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5" fill="#1240e0"/><path d="M7 17v-5M12 17V7M17 17v-8" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg><span>just_bi</span></div><h1>${title}</h1>${SRV.msg?`<div class="banner warn">${esc(SRV.msg)}</div>`:''}${inner}</form>${foot}</div>`}
+const fld_=(id,l,type='text',ac='',v='')=>`<label class="full">${l}<input id="${id}" name="${id}" type="${type}" autocomplete="${ac}" value="${esc(v)}" required></label>`;
+function srvRender(){
+  if(R.view==='signin')return SRV.unlockOnly?authCard('Welcome back',`<p class="note">Enter your password to unlock your reports on this device.</p>${fld_('pw','Password','password','current-password')}<label class="chk"><input type="checkbox" id="rem" checked> Remember me on this device</label><button class="btn pri" type="submit">Unlock</button><button class="lnk" type="button" data-a="srvout">Use a different account</button>`)
+    :authCard('Sign in',`${fld_('em','Email','email','username',SRV.lastEmail||'')}${fld_('pw','Password','password','current-password')}<label class="chk"><input type="checkbox" id="rem" checked> Remember me on this device</label><button class="btn pri" type="submit">Sign in</button><p class="note">Your password unlocks your reports on this device. It is never sent to the server, so it can’t be reset there: ask whoever invited you for a new invitation if you forget it.</p>`);
+  if(R.view==='srvsetup')return authCard('Set up this server',`<p class="note">Create the first author account. Authors publish reports from the just_bi app and manage who can see them.</p>${fld_('nm','Your name','text','name')}${fld_('em','Email','email','username')}${fld_('pw','Password (at least 10 characters)','password','new-password')}${fld_('pw2','Password again','password','new-password')}<button class="btn pri" type="submit">Create account</button>`);
+  if(R.view==='srvinvite')return SRV.invitee?authCard('Hello '+esc(SRV.invitee.name),`<p class="note">You’ve been invited to view reports as <b>${esc(SRV.invitee.email)}</b>. Choose a password. It unlocks your reports on your devices and is never sent to the server.</p>${fld_('pw','Password (at least 10 characters)','password','new-password')}${fld_('pw2','Password again','password','new-password')}<label class="chk"><input type="checkbox" id="rem" checked> Remember me on this device</label><button class="btn pri" type="submit">Set password and continue</button>`):authCard('Invitation',`<p>${esc(SRV.msg||'Checking…')}</p>`);
+  if(R.view==='manage')return manageHTML();return''}
+document.addEventListener('submit',async e=>{const f=e.target.closest('form[data-form]');if(!f||!window.SRV)return;e.preventDefault();const v=id=>f.querySelector('#'+id)?.value||'',rem=!!f.querySelector('#rem')?.checked,btn=f.querySelector('button[type=submit]');
+  const busy=t=>{btn.disabled=true;btn.textContent=t};SRV.msg='';
+  try{if(f.dataset.form==='signin'){if(SRV.unlockOnly){busy('Unlocking…');const priv=await JBC.unlock(v('pw'),SRV.me.saltEnc,SRV.me.encPriv);SRV.unlockOnly=false;return srvSignedIn({token:SRV.token,me:SRV.me},null,rem,priv)}
+      SRV.lastEmail=v('em');busy('Signing in…');const s=await sapi('/api/salts?u='+encodeURIComponent(v('em'))),auth=await JBC.authProof(v('pw'),s.saltAuth),r=await sapi('/api/login','POST',{u:v('em'),auth,remember:rem});return srvSignedIn(r,v('pw'),rem)}
+    if(v('pw').length<10)throw Error('Use at least 10 characters for the password');if(v('pw')!==v('pw2'))throw Error('The two passwords don’t match');busy('Creating your keys…');const a=await JBC.newAccount(v('pw'));
+    if(f.dataset.form==='srvsetup'){const r=await sapi('/api/setup','POST',{token:SRV.setupToken,name:v('nm'),email:v('em'),saltAuth:a.saltAuth,saltEnc:a.saltEnc,auth:a.auth,pub:a.pub,encPriv:a.encPriv});return srvSignedIn(r,null,true,a.priv)}
+    if(f.dataset.form==='srvinvite'){const r=await sapi('/api/invite/accept','POST',{token:SRV.inviteToken,saltAuth:a.saltAuth,saltEnc:a.saltEnc,auth:a.auth,pub:a.pub,encPriv:a.encPriv,remember:rem});return srvSignedIn(r,null,rem,a.priv)}}
+  catch(er){SRV.msg=er.message==='The operation failed for an operation-specific reason'||er.name==='OperationError'?'That password is wrong':er.message;render()}});
+
+/* ---------- Manage (authors) ---------- */
+async function grantPending(api,meId,priv){const pend=await api('/api/pending'),hdr={},by={};let n=0;
+  for(const x of pend){const k=x.file+':'+x.v;if(!hdr[k])hdr[k]=(await api('/api/files/'+x.file+'/header?v='+x.v)).header;const g=await JBC.grant(hdr[k],meId,priv,x.pub,x.secs);
+    if(Object.keys(g).length){(by[k]=by[k]||{file:x.file,v:x.v,grants:{}}).grants[x.user]=g;n++}}
+  for(const b of Object.values(by))await api('/api/files/'+b.file+'/grants','POST',{v:b.v,grants:b.grants});return n}
+async function srvManage(){R.view='manage';SRV.mg=SRV.mg||{};showBusy('Loading…');
+  try{const[u,f,p,l,c]=await Promise.all([sapi('/api/users'),sapi('/api/files'),sapi('/api/pending'),sapi('/api/log?n=150'),sapi('/api/contents?raw=1')]);Object.assign(SRV.mg,{users:u,files:f,pending:p,log:l,contents:c})}
+  catch(e){toast(e.message)}hideBusy();try{if(location.hash!=='#/manage')history.pushState(null,'','#/manage');lastHash='#/manage'}catch(e){}render()}
+function manageHTML(){const g=SRV.mg||{},users=g.users||[],files=g.files||[],name=id=>users.find(u=>u.id===id)?.name||id,fname=id=>files.find(f=>f.id===id)?.name||id,dt=s=>s?new Date(s).toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'—';
+  const pendU=[...new Set((g.pending||[]).map(x=>x.user))];
+  return`<div class="cnt mg"><header class="chead"><div><h1>Manage</h1><p>Who can see what, published versions and activity. Add people and change their roles in the just_bi app, then publish.</p></div><div class="cuser"><button class="lnk" data-a="home">Back to reports</button><button class="lnk" data-a="srvout">Sign out</button></div></header>
+  ${pendU.length?`<div class="banner warn"><b>${pendU.length} ${pendU.length===1?'person has':'people have'} accepted an invitation and ${pendU.length===1?'is':'are'} waiting for access:</b> ${pendU.map(name).map(esc).join(', ')}. <button class="btn sm pri" data-a="mggrant">Give access</button></div>`:''}
+  <section class="doc"><h2>People</h2><div class="scroll"><table class="gt"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Last signed in</th><th></th></tr></thead><tbody>${users.map(u=>`<tr><td>${esc(u.name)}</td><td>${esc(u.email)}</td><td>${u.role}</td><td>${u.status==='active'?'Active':'Invited'}${pendU.includes(u.id)?' · waiting for access':''}</td><td>${dt(u.last)}</td>
+    <td class="row">${u.id!==SRV.me.id?`<button class="btn sm" data-a="mginvite" data-id="${u.id}">${u.status==='active'?'Reset access…':'New invite link'}</button><button class="btn sm" data-a="mgdel" data-id="${u.id}">Remove</button>`:'<span class="note">you</span>'}</td></tr>`).join('')}</tbody></table></div>
+    ${g.link?`<div class="banner"><b>Invitation link for ${esc(g.link.name)}</b> (valid for 14 days): <input class="linkbox" readonly value="${esc(g.link.url)}"> <button class="btn sm" data-a="copylink" data-v="${esc(g.link.url)}">Copy</button> <a class="btn sm" href="mailto:${esc(g.link.email)}?subject=${encodeURIComponent('Your reports')}&body=${encodeURIComponent('You have been invited to view reports. Open this link to choose your password:\n\n'+g.link.url)}">Email…</a></div>`:''}</section>
+  <section class="doc"><h2>Published files</h2><div class="scroll"><table class="gt"><thead><tr><th>Name</th><th>Kind</th><th>Version</th><th>Published</th><th>Data as at</th><th>Shown</th><th></th></tr></thead><tbody>${files.map(f=>{const cur=f.versions.find(v=>v.v===f.current);return`<tr><td>${esc(f.name)}</td><td>${f.kind==='dataset'?'Dataset':'Report'}</td>
+    <td><select data-a="mgver" data-id="${f.id}">${f.versions.map(v=>`<option value="${v.v}"${v.v===f.current?' selected':''}>v${v.v} · ${dt(v.at)}</option>`).join('')}</select></td><td>${dt(cur?.at)}</td><td>${cur?.asOf?dt(cur.asOf):'—'}</td>
+    <td>${f.kind==='report'?`<label class="chk"><input type="checkbox" data-a="mghide" data-id="${f.id}"${f.hidden?'':' checked'}> visible</label>`:''}</td><td></td></tr>`}).join('')}</tbody></table></div><p class="note">Choosing an earlier version restores it for everyone straight away.</p></section>
+  <section class="doc"><h2>Contents page</h2>${(g.contents?.sections||[]).map(s=>`<h3>${esc(s.name)}</h3><ol class="mglist">${s.tiles.map((t,i)=>`<li class="${t.hidden?'hid':''}"><span>${esc(t.title||fname('rp_'+t.report))}</span><span class="row"><button class="mini" data-a="mgtile" data-s="${s.id}" data-i="${i}" data-d="-1" title="Move up">▲</button><button class="mini" data-a="mgtile" data-s="${s.id}" data-i="${i}" data-d="1" title="Move down">▼</button><button class="btn sm" data-a="mgtile" data-s="${s.id}" data-i="${i}" data-d="hide">${t.hidden?'Show':'Hide'}</button></span></li>`).join('')}</ol>`).join('')||'<p class="note">Nothing published yet.</p>'}</section>
+  <section class="doc"><h2>Activity</h2><div class="scroll"><table class="gt"><thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead><tbody>${(g.log||[]).map(x=>`<tr><td>${dt(x.at)}</td><td>${esc(name(x.user))}</td><td>${esc({open:'Opened',publish:'Published',login:'Signed in',joined:'Accepted invitation',invite:'Invited',grant:'Gave access to',restore:'Restored',removed:'Removed',setup:'Set up the server'}[x.ev]||x.ev)} ${x.file?esc(fname(x.file))+(x.v?' v'+x.v:''):''}${x.users?' for '+x.users.map(name).map(esc).join(', '):''}</td></tr>`).join('')}</tbody></table></div></section></div>`}
+async function manageClick(a,d){const g=SRV.mg;
+  switch(a){
+    case'srvmanage':srvManage();return true;
+    case'srvout':srvSignOut();return true;
+    case'mggrant':{showBusy('Giving access…');try{const n=await grantPending(sapi,SRV.me.id,SRV.priv);toast('Gave access to '+n+' file'+(n===1?'':'s'))}catch(e){toast(e.message)}hideBusy();srvManage();return true}
+    case'mginvite':{const u=g.users.find(x=>x.id===d.id);if(u.status==='active'&&!confirm(`Reset ${u.name}’s access? They’ll need to choose a new password from a new invitation, and you’ll need to give them access again.`))return true;
+      try{const r=await sapi('/api/users','POST',{id:u.id,name:u.name,email:u.email,reinvite:u.status==='active'});g.link={name:u.name,email:u.email,url:r.inviteUrl}}catch(e){toast(e.message)}srvManage();return true}
+    case'mgdel':{const u=g.users.find(x=>x.id===d.id);if(!confirm(`Remove ${u.name}? They won’t be able to sign in. Republish to change the keys for everything they could open.`))return true;try{await sapi('/api/users/'+d.id,'DELETE')}catch(e){toast(e.message)}srvManage();return true}
+    case'mgtile':{const s=g.contents.sections.find(x=>x.id===d.s),i=+d.i;if(d.d==='hide')s.tiles[i].hidden=!s.tiles[i].hidden;else{const j=i+(+d.d);if(j<0||j>=s.tiles.length)return true;[s.tiles[i],s.tiles[j]]=[s.tiles[j],s.tiles[i]]}
+      try{await sapi('/api/contents','PUT',g.contents);SRV.contents=await sapi('/api/contents')}catch(e){toast(e.message)}render(true);return true}
+    case'copylink':copyText(d.v).then(()=>toast('Link copied'));return true}
+  return false}
+async function manageChange(a,d,el){if(a==='mgver'){try{await sapi('/api/files/'+d.id+'/current','POST',{v:+el.value});SRV.ds=null;SRV.reps={};toast('Restored v'+el.value)}catch(e){toast(e.message)}srvManage();return true}
+  if(a==='mghide'){try{await sapi('/api/files/'+d.id+'/hidden','POST',{hidden:!el.checked});SRV.contents=await sapi('/api/contents')}catch(e){toast(e.message)}return true}return false}
+document.addEventListener('click',e=>{if(!window.SRV)return;const t=e.target.closest('[data-a]');if(!t||t.tagName==='INPUT'||t.tagName==='SELECT')return;if(['srvmanage','srvout','mggrant','mginvite','mgdel','mgtile','copylink'].includes(t.dataset.a)){e.stopImmediatePropagation();manageClick(t.dataset.a,t.dataset)}},true);
+document.addEventListener('change',e=>{if(!window.SRV)return;const t=e.target;if(['mgver','mghide'].includes(t.dataset?.a)){e.stopImmediatePropagation();manageChange(t.dataset.a,t.dataset,t)}},true);
+
+</script>
+<script>
+'use strict';
+/* Publish view (author's app): connect to a just_bi server, invite people, encrypt and upload the dataset, reports and contents */
+const PUB={url:'',token:null,me:null,priv:null,info:null,users:[],files:[],pending:[],busy:'',msg:'',links:{},log:[]};
+const papi=(p,m,b,bin)=>srvApi(PUB.url,PUB.token,p,m,b,bin);
+const normUrl=u=>String(u||'').trim().replace(/\/+$/,'').replace(/^(?!https?:\/\/)/,'https://').replace(/^https:\/\/(localhost|127\.0\.0\.1)/,'http://$1');
+async function pubConnect(url){PUB.url=normUrl(url);PUB.msg='';PUB.info=null;PUB.busy='Connecting…';render(true);
+  try{PUB.info=await srvApi(PUB.url,null,'/api/info');M.publish={...(M.publish||{}),url:PUB.url};dirty();
+    const tok=localStorage.getItem('justbi.pub.'+PUB.url);if(tok){PUB.token=tok;try{PUB.me=await papi('/api/me');PUB.priv=await keyStore('pubpriv:'+PUB.url+':'+PUB.me.id)||null}catch(e){PUB.token=null;PUB.me=null}}
+    if(PUB.me&&PUB.priv)await pubRefresh()}catch(e){PUB.msg=e.message}PUB.busy='';render(true)}
+async function pubRefresh(){if(PUB.me?.role!=='author')return;const[u,f,p]=await Promise.all([papi('/api/users'),papi('/api/files'),papi('/api/pending')]);Object.assign(PUB,{users:u,files:f,pending:p})}
+async function pubSignedIn(r,priv,remember){PUB.token=r.token;PUB.me=r.me;PUB.priv=priv;if(remember){localStorage.setItem('justbi.pub.'+PUB.url,r.token);await keyStore('pubpriv:'+PUB.url+':'+r.me.id,priv)}
+  if(r.me.role!=='author'){PUB.msg='That account can view reports but can’t publish. Sign in as an author.';return}await pubRefresh()}
+async function pubSignOut(){localStorage.removeItem('justbi.pub.'+PUB.url);if(PUB.me)await keyStore('pubpriv:'+PUB.url+':'+PUB.me.id,null);Object.assign(PUB,{token:null,me:null,priv:null,users:[],files:[],pending:[]});render(true)}
+
+/* ---------- what gets published ---------- */
+const dsFileId=()=>{if(!M.dsId){M.dsId=uid('d');dirty()}return'ds_'+M.dsId};
+function serverAuthors(){return PUB.users.filter(u=>u.role==='author')}
+function datasetPlan(){const T=M.tables,sc=fld(S.col),restricted=[...new Set(S.roles.flatMap(r=>[...r.hidden]))].filter(k=>{const f=fld(k);return f&&T[f.table]&&T[f.table].cols.some(c=>c.name===f.col&&!c.calc)});
+  const affected=new Set();if(sc&&T[sc.table]){affected.add(sc.table);M.rels.filter(r=>r.to.table===sc.table).forEach(r=>affected.add(r.from.table))}
+  const cols=t=>T[t].cols.filter(c=>!c.calc).map(c=>c.name),strip=(t,rows)=>{const cs=cols(t);return rows.map(r=>{const o={};for(const c of cs)o[c]=r[c]??null;return o})};
+  const sections=[],rowsecs=[],colsecs={},pval={};
+  const addRows=(id,obj)=>{for(const k of restricted){const f=fld(k);if(!obj[f.table]?.length)continue;const cid='c'+restricted.indexOf(k)+'_'+id;sections.push({id:cid,data:obj[f.table].map(r=>r[f.col]??null)});colsecs[cid]=[f.table,f.col,id];obj[f.table].forEach(r=>delete r[f.col])}
+    sections.push({id,data:obj});rowsecs.push(id)};
+  addRows('s',Object.fromEntries(Object.keys(T).filter(t=>!affected.has(t)).map(t=>[t,strip(t,T[t].rows)])));
+  if(affected.size){const D=T[sc.table],facts=M.rels.filter(r=>r.to.table===sc.table&&r.from.table!==sc.table),used=new Map(facts.map(r=>[r,new Set()]));
+    const vals=[...new Set(D.rows.map(r=>r[sc.col]).filter(v=>v!=null&&v!=='').map(String))].sort();
+    vals.forEach((v,i)=>{const dim=D.rows.filter(r=>String(r[sc.col])===v),obj={[sc.table]:strip(sc.table,dim)};
+      for(const rel of facts){const keys=new Set(dim.map(r=>keyOf(r,rel.to.cols))),F=T[rel.from.table],ix=[];F.rows.forEach((r,j)=>{if(keys.has(keyOf(r,rel.from.cols)))ix.push(j)});ix.forEach(j=>used.get(rel).add(j));obj[rel.from.table]=(obj[rel.from.table]||[]).concat(strip(rel.from.table,ix.map(j=>F.rows[j])))}
+      addRows('p'+i,obj);pval['p'+i]=v});
+    const un={[sc.table]:strip(sc.table,D.rows.filter(r=>r[sc.col]==null||r[sc.col]===''))};for(const rel of facts){const F=T[rel.from.table];un[rel.from.table]=(un[rel.from.table]||[]).concat(strip(rel.from.table,F.rows.filter((r,j)=>!used.get(rel).has(j))))}
+    addRows('pu',un)}
+  const m={name:M.name,loadedAt:M.loadedAt||'',tables:Object.values(T).map(t=>({name:t.name,auto:!!t.auto,cols:t.cols.filter(c=>!c.calc).map(c=>({name:c.name,type:c.type}))})),rels:M.rels,
+    measures:M.measures.map(({name,expr,fmt,dec})=>({name,expr,fmt,dec})),calcs:M.calcs.map(({table,name,expr})=>({table,name,expr})),rowsecs,colsecs,restricted,dq:{warn:dataWarnCount()}};
+  sections.unshift({id:'m',data:m});
+  const secsFor=a=>{if(a.none)return[];const rs=['s',...rowsecs.filter(x=>x!=='s'&&(a.rows==null||(x!=='pu'&&a.rows.has(pval[x]))))];return['m',...rs,...Object.entries(colsecs).filter(([,[t,c,x]])=>rs.includes(x)&&!a.hidden.has(`${t}[${c}]`)).map(([id])=>id)]};
+  const access={};for(const u of S.users)access[u.id]=secsFor(accessFor(u.id));const all=sections.map(s=>s.id);for(const a of serverAuthors())access[a.id]=all;
+  return{id:dsFileId(),sections,access}}
+function reportPlan(rep){const sections=[{id:'r',data:{id:rep.id,name:rep.name,desc:rep.desc||'',theme:rep.theme,pages:rep.pages.map((p,i)=>'g'+i)}},...rep.pages.map((p,i)=>({id:'g'+i,data:p}))];
+  const access={};for(const u of S.users){const a=accessFor(u.id);if(a.none||!repAllowed(rep,a))continue;access[u.id]=['r',...rep.pages.map((p,i)=>(a.pages==null||a.pages.has(p.id)||p.tooltip)?'g'+i:null).filter(Boolean)]}
+  const all=sections.map(s=>s.id);for(const a of serverAuthors())access[a.id]=all;return{id:'rp_'+rep.id,sections,access}}
+function contentsPlan(){syncRep();const saved=viewer;viewer='author';const C=localContents();viewer=saved;
+  const ok=(t,u)=>{const a=accessFor(u.id),r=M.reports.find(x=>x.id===t.report);return!a.none&&r&&repAllowed(r,a)&&(!t.page||a.pages==null||a.pages.has(t.page))};
+  const raw=Object.fromEntries(M.contents.sections.flatMap(s=>s.tiles).map(t=>[t.id,t]));
+  return{title:C.title,asOf:M.loadedAt||'',dataset:dsFileId(),dq:{warn:dataWarnCount(),block:dataBlocks().length},sections:C.sections.map(s=>({id:s.id,name:s.name,tiles:s.tiles.map(t=>({id:t.id,report:t.report,page:t.page,filters:t.filters,title:t.title,desc:t.desc,pageName:t.pageName,thumb:t.thumb,hidden:t.hidden,users:S.users.filter(u=>ok(raw[t.id],u)).map(u=>u.id)}))}))}}
+async function planHash(plan){return JBC.sha256(new TextEncoder().encode(JSON.stringify([plan.sections,Object.fromEntries(Object.entries(plan.access).map(([k,v])=>[k,[...v].sort()]))])))}
+
+/* ---------- publishing ---------- */
+async function doPublish(force){const blocks=dataBlocks();if(blocks.length){toast('Fix the blocking data checks first');return}
+  PUB.busy='Preparing…';PUB.msg='';render(true);const done=[],skipped=[];
+  try{await pubRefresh();
+    const plans=[datasetPlan(),...M.reports.map(reportPlan)];M.pubHash=M.pubHash||{};const intended={};
+    for(const pl of plans){intended[pl.id]=pl.access;const h=await planHash(pl),exists=PUB.files.some(f=>f.id===pl.id);
+      if(!force&&exists&&M.pubHash[pl.id]===h){skipped.push(pl.id);continue}
+      PUB.busy='Encrypting '+(pl.id.startsWith('ds_')?'the dataset':M.reports.find(r=>'rp_'+r.id===pl.id)?.name)+'…';render(true);
+      const access={};for(const[u,secs]of Object.entries(pl.access)){const pub=await userPub(u);if(pub)access[u]={pub,secs}}
+      const rep=M.reports.find(r=>'rp_'+r.id===pl.id),{bytes}=await JBC.build({kind:pl.id.startsWith('ds_')?'dataset':'report',id:pl.id,name:rep?rep.name:M.name+' (data)',asOf:M.loadedAt||'',created:new Date().toISOString()},pl.sections,access);
+      PUB.busy='Uploading '+(bytes.length/1024).toFixed(0)+' KB…';render(true);await papi('/api/files/'+pl.id,'PUT',bytes);M.pubHash[pl.id]=h;done.push(pl.id)}
+    await papi('/api/access','PUT',intended);await papi('/api/contents','PUT',contentsPlan());
+    PUB.busy='Checking access…';render(true);const n=await grantPending(papi,PUB.me.id,PUB.priv);
+    M.publish={...(M.publish||{}),url:PUB.url,at:new Date().toISOString()};dirty();await pubRefresh();
+    PUB.msg=`Published ${done.length?done.length+' file'+(done.length===1?'':'s'):'the contents page'}${skipped.length?` (${skipped.length} unchanged)`:''}${n?`, and gave ${n} waiting ${n===1?'person':'people'} access`:''}.`}
+  catch(e){console.error(e);PUB.msg='Publishing stopped: '+e.message}PUB.busy='';render(true)}
+async function userPub(id){if(id===PUB.me.id)return PUB.me.pub;const u=PUB.users.find(x=>x.id===id&&x.status==='active');return u?.pub||null}
+async function pubInvite(uids){const out=[];for(const id of uids){const u=S.users.find(x=>x.id===id);if(!u?.email){toast('Add an email address for '+(u?.name||id)+' first');continue}
+    try{const r=await papi('/api/users','POST',{id:u.id,name:u.name,email:u.email});if(r.inviteUrl)PUB.links[u.id]=r.inviteUrl;out.push(u.name)}catch(e){toast(u.name+': '+e.message)}}
+  await pubRefresh();render(true);if(out.length)toast('Invitation links ready for '+out.join(', '))}
+
+/* ---------- view ---------- */
+function embedCode(hash){return`<iframe src="${PUB.url}/?embed=1${hash||''}" width="100%" height="760" style="border:0" allowfullscreen title="Reports"></iframe>`}
+function renderPublish(){if(PUB.url===''&&M.publish?.url&&!PUB.tried){PUB.tried=true;setTimeout(()=>pubConnect(M.publish.url),0)}
+  const conn=!!(PUB.me&&PUB.priv&&PUB.me.role==='author'),blocks=dataBlocks();
+  let h=`<div class="doc"><h2 style="margin-top:0">Publish</h2><p class="lead">Publishing encrypts the dataset and each report on this computer and uploads them to your just_bi server. The server stores them but can’t open them: each person gets keys only for the rows, columns and pages their roles allow, and the server only sends them those parts.</p>
+    ${PUB.busy?`<div class="banner">${esc(PUB.busy)}</div>`:''}${PUB.msg?`<div class="banner${/stopped|wrong|can’t|isn’t/i.test(PUB.msg)?' warn':''}">${esc(PUB.msg)}</div>`:''}
+    <h3>1. Server</h3>`;
+  if(!PUB.info)h+=`<form class="row" data-pform="connect"><input id="purl" type="url" placeholder="https://reports.example.com" value="${esc(PUB.url||M.publish?.url||'')}" style="min-width:320px" required><button class="btn pri" type="submit">Connect</button></form><p class="note">Run the just_bi server (see <b>server/README.md</b> in the repo) on any host, then enter its address.</p>`;
+  else if(PUB.info.setup&&!PUB.me)h+=`<p>Connected to <b>${esc(PUB.url)}</b>. This server has no accounts yet: create the first author account. The setup code is printed in the server’s console.</p>
+    <form class="form" data-pform="setup"><label>Setup code<input id="pcode" required></label><label>Your name<input id="pname" required></label><label>Email<input id="pem" type="email" required autocomplete="username"></label><label>Password (10+ characters)<input id="ppw" type="password" required autocomplete="new-password"></label><label>Password again<input id="ppw2" type="password" required autocomplete="new-password"></label><button class="btn pri" type="submit">Create author account</button></form>`;
+  else if(!conn)h+=`<p>Connected to <b>${esc(PUB.url)}</b>. <button class="lnk" data-a="pubdisc">Change server</button></p>${PUB.me&&!PUB.priv?'<p class="note">Enter your password to unlock your publishing key on this computer.</p>':''}
+    <form class="form" data-pform="login"><label>Email<input id="pem" type="email" value="${esc(PUB.me?.email||'')}" required autocomplete="username"></label><label>Password<input id="ppw" type="password" required autocomplete="current-password"></label><label class="chk"><input type="checkbox" id="prem" checked> Remember on this computer</label><button class="btn pri" type="submit">Sign in</button></form>`;
+  else h+=`<p>Signed in to <b>${esc(PUB.url)}</b> as <b>${esc(PUB.me.name)}</b> (author). <button class="lnk" data-a="pubout">Sign out</button> · <button class="lnk" data-a="pubdisc">Change server</button> · <a href="${esc(PUB.url)}/" target="_blank" rel="noopener">Open the contents page</a></p>`;
+  h+='</div>';if(!conn)return h;
+  /* people */
+  const su=id=>PUB.users.find(u=>u.id===id),pend=new Set(PUB.pending.map(p=>p.user));
+  h+=`<div class="doc"><h3 style="margin-top:0">2. People</h3><p class="note">People and their roles come from <b>Security</b>. Add an email address, then send them their invitation link. Their password never leaves their device; once they’ve chosen one, publishing (or <b>Give access</b>) hands them their keys.</p>
+    <div class="scroll"><table class="gt"><thead><tr><th>Name</th><th>Email</th><th>Sees</th><th>On the server</th><th></th></tr></thead><tbody>${S.users.map(u=>{const a=accessFor(u.id),s=su(u.id);
+      return`<tr><td>${esc(u.name)}</td><td><input class="pemail" data-a="pemail" data-id="${u.id}" type="email" value="${esc(u.email||'')}" placeholder="name@example.com"></td><td class="note">${a.none?'nothing (no role)':(a.rows==null?'all rows':[...a.rows].join(', '))+' · '+(a.pages==null?'all':a.pages.size)+' pages'}</td>
+        <td>${!s?'Not invited':s.status==='active'?(pend.has(u.id)?'Joined · waiting for access':'Active'):'Invited'}</td><td class="row">${!s||s.status!=='active'?`<button class="btn sm" data-a="pubinv" data-id="${u.id}"${u.email?'':' disabled'}>${s?'New link':'Invite'}</button>`:''}${PUB.links[u.id]?`<button class="btn sm" data-a="copylink2" data-v="${esc(PUB.links[u.id])}">Copy link</button><a class="btn sm" href="mailto:${esc(u.email)}?subject=${encodeURIComponent('Your reports')}&body=${encodeURIComponent('You have been invited to view reports. Open this link to choose your password:\n\n'+PUB.links[u.id])}">Email…</a>`:''}</td></tr>`}).join('')}</tbody></table></div>
+    <div class="row" style="margin-top:8px"><button class="btn" data-a="pubinvall">Invite everyone with an email address</button>${pend.size?`<button class="btn pri" data-a="pubgrant">Give access to ${pend.size} waiting</button>`:''}</div></div>`;
+  /* files */
+  const fileRow=(id,name,sub)=>{const f=PUB.files.find(x=>x.id===id),cur=f?.versions.find(v=>v.v===f.current);return`<tr><td><b>${esc(name)}</b><br><span class="note">${esc(sub)}</span></td><td>${f?'v'+f.current+' · '+new Date(cur.at).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'Not published'}</td></tr>`};
+  h+=`<div class="doc"><h3 style="margin-top:0">3. Publish</h3>${blocks.length?`<div class="banner warn"><b>Publishing is paused:</b> ${blocks.map(b=>esc(b.table)+' – '+esc(b.label)+': '+esc(b.msg)).join('; ')}. Fix these in <button class="lnk" data-a="view" data-v="data">Data</button>.</div>`:''}
+    <table class="gt"><thead><tr><th>File</th><th>On the server</th></tr></thead><tbody>${fileRow(dsFileId(),'Dataset',`${Object.keys(M.tables).length} tables · ${asOfText(M.loadedAt)||'data'}${dataWarnCount()?' · '+dataWarnCount()+' check warnings':''}`)}${M.reports.map(r=>fileRow('rp_'+r.id,r.name,r.pages.length+' pages')).join('')}</tbody></table>
+    <div class="row" style="margin-top:10px"><button class="btn pri" data-a="pubgo"${blocks.length||PUB.busy?' disabled':''}>Publish changes</button><button class="btn" data-a="pubgo" data-d="all"${blocks.length||PUB.busy?' disabled':''}>Re-encrypt everything</button></div>
+    <p class="note">Only files that changed are uploaded. Every upload uses new keys, so someone you remove can’t open later versions.</p></div>`;
+  /* embed */
+  const sel=R.pubEmbed||'',[rid,pid]=sel.split('|'),hash=rid?`#/r/${rid}/${pid||''}`:'';
+  h+=`<div class="doc"><h3 style="margin-top:0">4. Share and embed</h3><p class="note">Link to the contents page, or paste this into a SharePoint <b>Embed</b> web part or any web page. (In SharePoint a site admin must allow <b>${esc(PUB.url.replace(/^https?:\/\//,''))}</b> under HTML Field Security once.) People sign in inside the frame and see only their own data.</p>
+    <label>Show<select data-a="pubembed"><option value="">The contents page</option>${M.reports.map(r=>`<option value="${r.id}|"${sel===r.id+'|'?' selected':''}>${esc(r.name)}</option>${r.pages.filter(p=>!p.hidden&&!p.tooltip).map(p=>`<option value="${r.id}|${p.id}"${sel===r.id+'|'+p.id?' selected':''}>   ${esc(r.name)} · ${esc(p.name)}</option>`).join('')}`).join('')}</select></label>
+    <p><b>Link</b><br><input class="linkbox" readonly value="${esc(PUB.url+'/'+hash)}"> <button class="btn sm" data-a="copylink2" data-v="${esc(PUB.url+'/'+hash)}">Copy</button></p>
+    <p><b>Embed code</b><br><textarea class="embedbox" readonly rows="3">${esc(embedCode(hash))}</textarea> <button class="btn sm" data-a="copylink2" data-v="${esc(embedCode(hash))}">Copy</button></p>
+    <p class="note">Prefer a single file? <button class="lnk" data-a="cmd" data-c="webpage">Export a web page</button> for one person instead (no server; data for the person in View as only).</p></div>`;
+  return h}
+document.addEventListener('submit',async e=>{const f=e.target.closest('form[data-pform]');if(!f)return;e.preventDefault();const v=id=>f.querySelector('#'+id)?.value||'';
+  if(f.dataset.pform==='connect')return pubConnect(v('purl'));
+  PUB.msg='';try{
+    if(f.dataset.pform==='setup'){if(v('ppw').length<10)throw Error('Use at least 10 characters for the password');if(v('ppw')!==v('ppw2'))throw Error('The passwords don’t match');PUB.busy='Creating your keys…';render(true);
+      const a=await JBC.newAccount(v('ppw')),r=await srvApi(PUB.url,null,'/api/setup','POST',{token:v('pcode').trim(),name:v('pname'),email:v('pem'),saltAuth:a.saltAuth,saltEnc:a.saltEnc,auth:a.auth,pub:a.pub,encPriv:a.encPriv});PUB.info.setup=false;await pubSignedIn(r,a.priv,true)}
+    if(f.dataset.pform==='login'){PUB.busy='Signing in…';render(true);const s=await srvApi(PUB.url,null,'/api/salts?u='+encodeURIComponent(v('pem'))),r=await srvApi(PUB.url,null,'/api/login','POST',{u:v('pem'),auth:await JBC.authProof(v('ppw'),s.saltAuth),remember:!!f.querySelector('#prem')?.checked});
+      const priv=await JBC.unlock(v('ppw'),r.me.saltEnc,r.me.encPriv);await pubSignedIn(r,priv,!!f.querySelector('#prem')?.checked)}}
+  catch(er){PUB.msg=er.name==='OperationError'?'That password is wrong':er.message}PUB.busy='';render(true)});
+function publishClick(a,d){switch(a){
+  case'pubdisc':Object.assign(PUB,{url:'',info:null,token:null,me:null,priv:null,tried:true});render(true);return true;
+  case'pubout':pubSignOut();return true;
+  case'pubinv':pubInvite([d.id]);return true;
+  case'pubinvall':pubInvite(S.users.filter(u=>u.email&&!PUB.users.some(x=>x.id===u.id)).map(u=>u.id));return true;
+  case'pubgrant':(async()=>{PUB.busy='Giving access…';render(true);try{const n=await grantPending(papi,PUB.me.id,PUB.priv);PUB.msg='Gave access to '+n+' file'+(n===1?'':'s')+'.';await pubRefresh()}catch(e){PUB.msg=e.message}PUB.busy='';render(true)})();return true;
+  case'pubgo':doPublish(d.d==='all');return true;
+  case'copylink2':copyText(d.v).then(()=>toast('Copied'));return true}return false}
+function publishChange(a,d,el){if(a==='pemail'){const u=S.users.find(x=>x.id===d.id);if(u){pushUndo('pemail');u.email=el.value.trim();dirty();render(true)}return true}
+  if(a==='pubembed'){R.pubEmbed=el.value;render(true);return true}return false}
 
 </script>
 <script>
@@ -1896,27 +2208,6 @@ function renderSecurity(){const sc=fld(S.col),vals=sc&&M.tables[sc.table]?sortCa
 /* ================= publish view ================= */
 const hexKey=()=>{const b=new Uint8Array(4);try{crypto.getRandomValues(b)}catch(e){b.forEach((_,i)=>b[i]=Math.random()*256)}return[...b].map(x=>x.toString(16).padStart(2,'0')).join('')};
 const kb=n=>n>=1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
-function publish(){const sc=fld(S.col);if(!sc||!M.tables[sc.table]){toast('Choose a security column in Security first');return}
-  const sec=sc.table,facts=M.rels.filter(r=>r.to.table===sec),files=[],hid=new Set(S.roles.flatMap(r=>[...r.hidden]));
-  const est=(rows,cols)=>rows*cols*4+1500,secRows=M.tables[sec].rows,vals=[...new Set(secRows.map(r=>String(r[sc.col])))];
-  const add=(table,part,rows,colNames)=>{const vis=colNames.filter(c=>!hid.has(table+'['+c+']')),hc=colNames.filter(c=>hid.has(table+'['+c+']'));
-    files.push({name:`${table}/${part}.parquet`,table,part,rows:rows.length,bytes:est(rows.length,vis.length),key:hexKey()});
-    for(const c of hc)files.push({name:`${table}/${part}.${c}.parquet`,table,part,col:table+'['+c+']',rows:rows.length,bytes:est(rows.length,1.3),key:hexKey()})};
-  const done=new Set([sec]);
-  for(const v of vals){const rs=secRows.filter(r=>String(r[sc.col])===v);add(sec,v,rs,M.tables[sec].cols.map(c=>c.name));
-    for(const rel of facts){const T=M.tables[rel.from.table];if(!T)continue;const keys=new Set(rs.map(r=>keyOf(r,rel.to.cols)));done.add(T.name);add(T.name,v,T.rows.filter(r=>keys.has(keyOf(r,rel.from.cols))),T.cols.map(c=>c.name))}}
-  for(const T of Object.values(M.tables))if(!done.has(T.name))add(T.name,'shared',T.rows,T.cols.map(c=>c.name));
-  pub={ver:(pub?.ver||0)+1,col:S.col,dataVer:M.dataVer,files,at:new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}),raw:Object.values(M.tables).reduce((s,T)=>s+T.rows.length*T.cols.length*9,0),srcRows:Object.values(M.tables).reduce((s,T)=>s+T.rows.length,0)}}
-function keyring(u){const a=accessFor(u);if(a.none)return[];return pub.files.filter(f=>(f.part==='shared'||!a.rows||a.rows.has(f.part))&&!(f.col&&a.hidden.has(f.col)))}
-function renderPublish(){let h=`<div class="doc"><h2 style="margin-top:0">Publish (simulated)</h2><p class="lead">Publishing splits each table on the security column${S.col?' ('+esc(S.col)+')':''}, moves hidden columns into their own files, encrypts every file with its own key and uploads it. People get keys, not copies. Nothing leaves this computer yet.</p><button class="btn pri" data-a="cmd" data-c="publish">${pub?'Republish':'Publish'} v${(pub?.ver||0)+1}</button>`;
-  if(!pub)return h+'<p class="note">Nothing published yet.</p></div>';
-  const stored=pub.files.reduce((s,f)=>s+f.bytes,0),stale=pub.col!==S.col||pub.dataVer!==M.dataVer,rings=S.users.map(u=>({u,r:keyring(u.id)})),rowsStored=pub.files.filter(f=>!f.col).reduce((s,f)=>s+f.rows,0);
-  h+=`${stale?`<div class="banner warn">${pub.col!==S.col?'The security column changed':'The data changed'} since v${pub.ver}. Republish to split the data again.</div>`:`<div class="banner">v${pub.ver} published at ${pub.at}. Changes to users, groups, roles or the mapping table update keyrings only.</div>`}
-  <div class="stat"><div><span class="lbl">Files</span><b>${pub.files.length}</b></div><div><span class="lbl">Keys</span><b>${pub.files.length}</b></div><div><span class="lbl">Rows stored</span><b>${rowsStored.toLocaleString('en-GB')}</b><span class="note">source: ${pub.srcRows.toLocaleString('en-GB')}</span></div><div><span class="lbl">Stored size (approx.)</span><b>${kb(stored)}</b><span class="note">CSV: about ${kb(pub.raw)}</span></div></div>
-  <h2>Keyrings</h2><div class="scroll"><table class="gt"><thead><tr><th>User</th><th class="n">Files</th><th class="n">Download</th><th class="n">Share of data</th><th>Access</th></tr></thead><tbody>${rings.map(({u,r})=>{const b=r.reduce((s,f)=>s+f.bytes,0);return`<tr><td>${esc(u.name)}</td><td class="n">${r.length}</td><td class="n">${kb(b)}</td><td class="n">${(b/stored*100).toFixed(0)}%</td><td><button class="btn sm" data-a="revoke" data-u="${u.id}">${S.revoked.has(u.id)?'Restore':'Revoke'}</button></td></tr>`}).join('')}</tbody></table></div>
-  <details><summary class="lbl">All ${pub.files.length} files</summary><div class="scroll"><table class="gt"><thead><tr><th>File</th><th class="n">Rows</th><th class="n">Size</th><th>Key</th></tr></thead><tbody>${pub.files.map(f=>`<tr><td class="mono">${esc(f.name)}</td><td class="n">${f.rows.toLocaleString('en-GB')}</td><td class="n">${kb(f.bytes)}</td><td class="mono">${f.key}…</td></tr>`).join('')}</tbody></table></div></details></div>`;
-  return h}
-
 /* ================= ribbon, rail, page tabs, status bar ================= */
 const CI={home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',contents:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',data:'<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',addrep:'<rect x="3" y="4" width="13" height="16" rx="1"/><path d="M7 15v-3M10 15V9M20 8v8M16 12h8"/>',addsec:'<path d="M3 5h12M3 10h12M3 15h7"/><path d="M18 12v8M14 16h8"/>',link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',refresh:'<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',rule:'<path d="M9 11l2 2 4-4"/><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',new:'<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M12 11v6M9 14h6"/>',open:'<path d="M3 7h6l2 2h10v10H3z"/>',save:'<path d="M5 3h12l2 2v16H5z"/><path d="M8 3v6h8V3M8 21v-7h8v7"/>',saveas:'<path d="M5 3h12l2 2v6"/><path d="M5 3v18h7M8 3v6h8V3"/><path d="M15 20l5-5 2 2-5 5h-2z"/>',
   import:'<rect x="3" y="12" width="18" height="9" rx="1"/><path d="M12 3v11M8 10l4 4 4-4"/>',sample:'<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.6 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>',print:'<path d="M6 9V3h12v6M6 17H3v-8h18v8h-3"/><rect x="6" y="14" width="12" height="7"/>',
@@ -1949,7 +2240,7 @@ function ribbonCmds(){const v=selVis(),au=A.author,B=(c,l,ic,o={})=>`<button cla
     case'View':return G('Zoom',B('zoom:spread','Spread to fill','spread',{on:R.zoom==='spread',tip:'Stretch the page to fill the window (reading only; editing uses Fit to page)'})+B('zoom:page','Fit to page','fit',{on:R.zoom==='page'})+B('zoom:fit','Fit to width','fitw',{on:R.zoom==='fit'})+['0.5','0.75','1','1.25','1.5'].map(z=>B('zoom:'+z,Math.round(z*100)+'%','zoom',{on:R.zoom===z})).join(''))+G('Layout',B('snap','Snap to grid','grid',{on:R.snap})+B('panetog','Format pane','pane',{on:R.showPane})+B('phone','Phone layout','phone',{on:R.phone}))+G('Mode',web)+G('Share',B('pubview','Published view','present'));
     case'Security':return G('Workspace',B('adduser','Add user','user')+B('addgroup','Add group','group'))+G('Report',B('addrole','Add role','role'));
     case'Publish':return G('Publish',B('publish','Publish','publish'))+G('Web page',B('webpage','Export web page…','globe',{tip:'Save a standalone web page for the person in View as'})+B('pubview','Published view','present'))}return''}
-function renderChrome(){$('#rtabs').innerHTML=`<div class="brand"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5" fill="#1240e0"/><path d="M7 17v-5M12 17V7M17 17v-8" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg><span>just_bi</span></div>${['File',...VIEW_TABS[R.view]].map(t=>`<button class="rt" data-a="rtab" data-v="${t}" aria-pressed="${R.rtab===t}">${t}</button>`).join('')}<span class="sp"></span>`;
+function renderChrome(){$('#rtabs').innerHTML=`<div class="brand"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5" fill="#1240e0"/><path d="M7 17v-5M12 17V7M17 17v-8" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg><span>just_bi</span></div>${['File',...(VIEW_TABS[R.view]||[])].map(t=>`<button class="rt" data-a="rtab" data-v="${t}" aria-pressed="${R.rtab===t}">${t}</button>`).join('')}<span class="sp"></span>`;
   $('#rcmds').innerHTML=ribbonCmds();
   $('#rail').innerHTML=SECTIONS.map(([k,l])=>`<button data-a="view" data-v="${k}" aria-pressed="${R.view===k}" title="${l} view">${ci(k)}<span>${l}</span></button>`).join('');
   if(document.activeElement!==$('#projName'))$('#projName').value=M.name;
@@ -2016,7 +2307,7 @@ function render(keep){syncRep();memo=new Map();relIdx=new Map();A=accessFor(view
   const ae=document.activeElement,fid=ae&&ae.id&&ae!==document.body&&$('#app').contains(ae)?ae.id:null;let selr=null;try{if(fid&&typeof ae.selectionStart==='number')selr=[ae.selectionStart,ae.selectionEnd]}catch(_){}
   const work=$('#work'),pane=$('#pane'),st={w:[work.scrollLeft,work.scrollTop],p:pane.scrollTop,m:[$('.mdwrap')?.scrollLeft||0,$('.mdwrap')?.scrollTop||0]};
   let h='';if(R.ask)h+=`<div class="doc ask"><b>${R.ask==='new'?'Start a new, empty project?':'Load the sample project?'}</b> This replaces what’s open now. Save first if you want to keep it. <span class="row" style="margin-top:8px"><button class="btn sm warn" data-a="askyes">Replace</button><button class="btn sm" data-a="askno">Cancel</button></span></div>`;
-  try{h+=R.view==='report'?renderReport():R.view==='contents'?renderContents():R.view==='data'?renderData():R.view==='model'?renderModel():R.view==='security'?renderSecurity():renderPublish()}catch(e){console.error(e);h+=`<div class="doc"><div class="banner warn">Something went wrong: ${esc(e.message)}</div></div>`}
+  try{h+=window.SRV&&SRV_VIEWS.includes(R.view)?srvRender():R.view==='report'?renderReport():R.view==='contents'?renderContents():R.view==='data'?renderData():R.view==='model'?renderModel():R.view==='security'?renderSecurity():renderPublish()}catch(e){console.error(e);h+=`<div class="doc"><div class="banner warn">Something went wrong: ${esc(e.message)}</div></div>`}
   work.className='work v-'+R.view+(R.view==='report'&&R.mode==='print'?' printing':'');work.innerHTML=h;let ph='';try{ph=renderPane()}catch(e){console.error(e);ph=errBox(e.message)}pane.innerHTML=ph;pane.hidden=!ph;
   renderChrome();scaleCanvas();scaleSheets();drawCharts();updZoom();syncHash();if(R.view==='report'&&!R.edit&&!A.none)pushRecent(M.cur,R.page);
   if(keep){work.scrollLeft=st.w[0];work.scrollTop=st.w[1];pane.scrollTop=st.p;const md=$('.mdwrap');if(md){md.scrollLeft=st.m[0];md.scrollTop=st.m[1]}}
@@ -2029,7 +2320,7 @@ let spT;const ro=new ResizeObserver(()=>{const wk=$('#work'),narrow=wk.clientWid
 /* ================= commands ================= */
 function alignSel(c){const P=page(R.page),v=selVis();if(!v)return;pushUndo();const m=16;
   if(c==='alL')v.x=m;if(c==='alC')v.x=Math.round((P.cw-v.w)/2);if(c==='alR')v.x=P.cw-v.w-m;if(c==='alT')v.y=m;if(c==='alM')v.y=Math.round((P.ch-v.h)/2);if(c==='alB')v.y=P.ch-v.h-m;dirty()}
-function setView(v){R.view=v;if(!VIEW_TABS[v].includes(R.rtab))R.rtab=VIEW_TABS[v][0];R.dd=null;if(v!=='report')R.editVis=null;if(v!=='contents')R.cedit=false}
+function setView(v){R.view=v;const vt=VIEW_TABS[v]||['File'];if(!vt.includes(R.rtab))R.rtab=vt[0];R.dd=null;if(v!=='report')R.editVis=null;if(v!=='contents')R.cedit=false}
 function runCmd(c){const P=page(R.page),v=selVis();
   if(c.startsWith('add:')){if(!A.author)return;setView('report');R.mode='web';R.edit=true;R.pub=false;R.rtab='Insert';pushUndo();let p=currentPage()||P;if(c==='add:block'&&!p.tooltip){p=tooltipPage(true);R.page=p.id}const nv=addVisual(p,c.slice(4));R.editVis=nv.id;R.ptab='build';dirty();render(true);
     setTimeout(()=>document.querySelector(`.vis[data-id="${nv.id}"]`)?.scrollIntoView({block:'nearest',behavior:'smooth'}),60);return}
@@ -2061,7 +2352,7 @@ function runCmd(c){const P=page(R.page),v=selVis();
     case'snap':R.snap=!R.snap;break;case'panetog':R.showPane=!R.showPane;break;case'phone':R.phone=!R.phone;if(R.phone)R.edit=false;setView('report');break;
     case'adduser':case'addgroup':setView('security');render();setTimeout(()=>$(c==='adduser'?'#newUser':'#newGroup')?.focus(),30);return;
     case'addrole':pushUndo();S.roles.push({id:uid('r'),name:'New role',groups:new Set(),rows:S.col?'fixed':'all',fixed:new Set(),pages:new Set(everyPage().map(p=>p.id)),hidden:new Set()});setView('security');dirty();break;
-    case'publish':setView('publish');publish();break;
+    case'publish':setView('publish');if(PUB.me&&PUB.priv)doPublish();break;
     case'pubview':setView('report');R.mode='web';R.edit=false;R.editVis=null;R.pub=true;R.vmenu=null;break;
     case'webpage':exportWebPage();return;
     case'tippage':{if(!A.author)return;pushUndo();const had=!!tooltipPage(false),tp=tooltipPage(true);if(!had){const b=addVisual(tp,'block');b.title='Block 1';R.editVis=b.id}setView('report');R.mode='web';R.edit=true;R.pub=false;R.page=tp.id;dirty();break}}
@@ -2076,7 +2367,7 @@ document.addEventListener('click',e=>{
   if(R.vmenu&&!e.target.closest('.vpop,[data-a=vmenu]')){R.vmenu=null;render(true);if(!e.target.closest('[data-a]'))return}
   const t=e.target.closest('[data-a]');if(!t||t.tagName==='INPUT'||t.tagName==='SELECT'||t.tagName==='TEXTAREA'||t.disabled)return;
   const d=t.dataset,P=page(R.page),V=selVis();
-  if(contentsClick(d.a,d,e)||dataClick(d.a,d,e))return;
+  if(contentsClick(d.a,d,e)||dataClick(d.a,d,e)||publishClick(d.a,d))return;
   if(MUT.has(d.a))pushUndo(d.a+(d.k||''));
   switch(d.a){
     case'cmd':runCmd(d.c);return;
@@ -2160,7 +2451,7 @@ document.addEventListener('click',e=>{
   if(MUT.has(d.a))dirty();render(true)});
 const num=t=>t.type==='number'||t.type==='range'?(t.value===''?'':+t.value):t.value;
 document.addEventListener('change',e=>{const t=e.target,d=t.dataset,P=page(R.page),V=selVis();
-  if(contentsChange(d.a,d,t)||dataChange(d.a,d,t))return;
+  if(contentsChange(d.a,d,t)||dataChange(d.a,d,t)||publishChange(d.a,d,t))return;
   if(t.id==='viewas'){viewer=t.value;R.sel={};R.drill=null;R.edit=false;R.editVis=null;R.dd=null;render();return}
   if(t.id==='projName'){pushUndo('name');M.name=t.value.trim()||'Untitled project';dirty();renderChrome();return}
   if(t.id==='openFile'&&t.files[0]){importFiles([t.files[0]]);t.value='';return}
@@ -2231,7 +2522,8 @@ if(NATIVE){NATIVE.onMenu(c=>{if(c==='undo'||c==='redo'){if(inField(document.acti
   NATIVE.onOpenPath(o=>openProjectText(o.text,o.path,o.path))}
 
 /* ================= start ================= */
-(async()=>{if(window.JUSTBI_PUBLISHED){try{const o=JSON.parse($('#justbi-project').textContent);fromJSON(o);const pv=o.published?.viewer;viewer=pv&&pv!=='author'&&S.users.some(u=>u.id===pv)?pv:'author'}catch(e){console.error(e);M=blankModel();S=blankSec();resetView()}R.pub=true;R.locked=true;R.view=CW().sections.reduce((n,s)=>n+s.tiles.filter(t=>t.ok&&!t.hidden).length,0)>1?'contents':'report';if(location.hash)applyHash();render();ro.observe($('#work'));return}
+(async()=>{if(window.JUSTBI_SERVER){ro.observe($('#work'));return srvBoot()}
+  if(window.JUSTBI_PUBLISHED){try{const o=JSON.parse($('#justbi-project').textContent);fromJSON(o);const pv=o.published?.viewer;viewer=pv&&pv!=='author'&&S.users.some(u=>u.id===pv)?pv:'author'}catch(e){console.error(e);M=blankModel();S=blankSec();resetView()}R.pub=true;R.locked=true;R.view=CW().sections.reduce((n,s)=>n+s.tiles.filter(t=>t.ok&&!t.hidden).length,0)>1?'contents':'report';if(location.hash)applyHash();render();ro.observe($('#work'));return}
   let o=null;try{const s=await kv('project');if(s)o=JSON.parse(s)}catch(e){}
   try{if(o){fromJSON(o);setStatus('Restored your last session')}else loadSample()}catch(e){console.error(e);loadSample()}setView('contents');if(location.hash&&location.hash!=='#/')applyHash();render();ro.observe($('#work'))})();
 

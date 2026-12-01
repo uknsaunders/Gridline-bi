@@ -62,7 +62,7 @@ function renderContents(){const C=CW(),ed=R.cedit&&A.author&&!R.pub&&!window.SRV
   const vis=t=>(ed||(t.ok&&!t.hidden))&&(!q||(t.title+' '+t.desc+' '+(t.pageName||'')).toLowerCase().includes(q));
   const all=C.sections.flatMap(s=>s.tiles),rec=!ed&&!q?getRecent().map(x=>{const t=all.find(t=>t.report===x.report&&t.ok&&!t.hidden&&!t.page);return t?{...t,id:t.id,pageName:''}:null}).filter(Boolean).slice(0,4):[];
   let h=`<div class="cnt"><header class="chead"><div><h1>${ed?`<input class="ctitle" data-a="cset" data-k="title" value="${esc(M.contents.title||'')}" placeholder="${esc(M.name)}">`:esc(C.title||'Reports')}</h1>${C.asOf?`<p>${esc(asOfText(C.asOf))}</p>`:''}</div>
-    <label class="csearch">${ci('zoom')}<input id="cq" type="search" placeholder="Search reports" value="${esc(R.cq||'')}" data-a="cq" aria-label="Search reports"></label></header>`;
+    <div class="cright">${window.SRV?srvUserStrip():''}<label class="csearch">${ci('zoom')}<input id="cq" type="search" placeholder="Search reports" value="${esc(R.cq||'')}" data-a="cq" aria-label="Search reports"></label></div></header>`;
   if(ed)h+=`<div class="banner">Editing the contents page. Drag tiles to reorder them or move them between sections; select a tile to change its title, description, page and filters.</div>`;
   if(rec.length)h+=`<section class="csec"><h2>Recent</h2><div class="ctiles">${rec.map(t=>tileHTML(t)).join('')}</div></section>`;
   let shown=0;
@@ -141,7 +141,7 @@ document.addEventListener('drop',e=>{const id=e.dataTransfer?.getData('text/jb-t
 /* ---------- web addresses: #/ contents, #/r/<report>/<page> ---------- */
 let lastHash=null;
 function routeHash(){if(R.view==='contents')return'#/';if(R.view==='report')return`#/r/${M.cur||''}/${R.page||''}`;return'#/'+R.view}
-function syncHash(){const h=routeHash();if(h===lastHash||location.hash===h){lastHash=h;return}
+function syncHash(){if(window.SRV&&(!SRV.priv||SRV_VIEWS.includes(R.view)&&R.view!=='manage'))return;const h=routeHash();if(h===lastHash||location.hash===h){lastHash=h;return}
   const nav=lastHash!=null&&(/^#\/(r\/|$)/.test(h)&&/^#\/(r\/|$)/.test(lastHash||''));lastHash=h;
   try{if(nav)history.pushState(null,'',h);else history.replaceState(null,'',h)}catch(e){}}
 function applyHash(){const h=location.hash||'';if(h===lastHash)return;lastHash=h;let m;
