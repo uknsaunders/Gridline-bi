@@ -1,5 +1,6 @@
 // just_bi desktop shell (Electron). Loads the web app from ./app and adds native files, PDF export and menus.
-const { app, BrowserWindow, Menu, dialog, ipcMain, shell } = require('electron');
+const electron = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, shell, clipboard } = electron;
 const path = require('path');
 const fs = require('fs/promises');
 
@@ -71,6 +72,13 @@ async function smoke() {
   const out = process.env.JUSTBI_SMOKE;
   const img = await win.webContents.capturePage();
   await fs.writeFile(path.join(out, 'electron.png'), img.toPNG());
+  const step = async (name, js) => { const r = await Promise.race([win.webContents.executeJavaScript(js).catch(e => 'error ' + e.message), new Promise(r => setTimeout(() => r('timeout'), 8000))]); await fs.appendFile(path.join(out, 'electron-checks.txt'), name + ': ' + r + '\n'); };
+  await step('source', "appSource().then(s=>s?s.css.length+' css, '+s.js.length+' js':'null')");
+  await step('copy', "(async()=>{const el=[...document.querySelectorAll('#canvas .vis')].find(x=>x.dataset.id==='p1');const r=el.getBoundingClientRect();return justbiNative.copyImage({x:r.left,y:r.top,width:r.width,height:r.height})})()");
+  try { const items = await clipboard.read(); const it = items.find(x => x.types.includes('image/png')); const blob = it && await it.getType('image/png');
+    await fs.appendFile(path.join(out, 'electron-checks.txt'), 'clipboard types ' + JSON.stringify(items.map(x => x.types)) + ' png bytes ' + (blob ? blob.size : 0) + '\n');
+    if (blob) await fs.writeFile(path.join(out, 'electron-clip.png'), Buffer.from(await blob.arrayBuffer()));
+  } catch (e) { await fs.appendFile(path.join(out, 'electron-checks.txt'), 'clipboard read error ' + e.message + '\n'); }
   await win.webContents.executeJavaScript("document.querySelector('[data-c=\"mode:print\"]')?.click()");
   await new Promise(r => setTimeout(r, 1500));
   const pdf = await win.webContents.printToPDF({ pageSize: 'A4', landscape: true, printBackground: true, margins: { marginType: 'none' }, preferCSSPageSize: true });
@@ -107,6 +115,22 @@ ipcMain.handle('export-pdf', async (e, { paper, landscape, name }) => {
   await fs.writeFile(r.filePath, data); shell.openPath(r.filePath); return r.filePath;
 });
 ipcMain.on('set-title', (e, t) => { if (win) win.setTitle(String(t)); });
+// Copy part of the page (a visual) to the clipboard as an image.
+ipcMain.handle('copy-image', async (e, r) => {
+  const z = win.webContents.getZoomFactor();
+  const img = await win.webContents.capturePage({ x: Math.round(r.x * z), y: Math.round(r.y * z), width: Math.max(1, Math.round(r.width * z)), height: Math.max(1, Math.round(r.height * z)) });
+  if (img.isEmpty()) return false;
+  if (typeof clipboard.writeImage === 'function') clipboard.writeImage(img); // older Electron
+  else await clipboard.write([new electron.ClipboardItem({ 'image/png': new Blob([img.toPNG()], { type: 'image/png' }) })]);
+  return true;
+});
+// Read one of the app's own files (used to build a standalone published web page).
+ipcMain.handle('read-app-file', async (e, rel) => {
+  const base = path.join(__dirname, 'app');
+  const p = path.normalize(path.join(base, String(rel).split('?')[0].replace(/^\.?[\\/]/, '')));
+  if (!p.startsWith(base + path.sep)) throw new Error('Not an app file');
+  return fs.readFile(p, 'utf8');
+});
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else {

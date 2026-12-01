@@ -81,6 +81,32 @@ Click a bar, column, slice or matrix row to cross-filter the page.
 - **Themes:** Cobalt, Classic, Harbour, Midnight and Mono, or edit the palette, fonts, currency and default styling.
 - **View → Phone layout** previews how the page stacks on a phone.
 
+## Web view: tooltips, sharing and PDFs
+
+These features work when you read a report, not while you're editing it.
+
+- **Spread to fill** (View → Zoom; on by default): pages stretch to fill the window like a web page. Editing still uses the fixed canvas.
+- **Published view** (Home → Published view): only the page, plus a slim tab bar at the bottom. No ribbon or other menus. Press Esc to leave.
+- **PDF icons** at the bottom right of the tab bar:
+  - Save this page as a PDF.
+  - Save every page as one PDF.
+  - The tab bar never appears in the PDF.
+- **Visual menu:** hover a visual and click **⋯** to:
+  - copy it as an image (paste into email, Word or PowerPoint)
+  - copy its data (paste into Excel)
+  - export it as a PDF
+  - export its data as a CSV
+- **Tooltips:** hovering any chart point, bar, slice or table row shows a tooltip with its values.
+- **Tooltip page:** Insert → Tooltip page creates one hidden page for all your tooltips.
+  - Use **Insert → Tooltip block** to add named frames to it, and put visuals inside each frame.
+  - Moving a frame moves its contents.
+  - On any visual, set **Build → Tooltip** to a block. Hovering then shows that block's visuals, filtered to the item under the mouse plus the page's filters.
+  - The sample has three blocks: Practice detail, Month detail and Client snapshot.
+- **Export web page** (File or Publish): saves a standalone `.html` copy of the report that opens straight into published view.
+  - It's exported for whoever is selected in **View as**.
+  - For a user, only the rows and columns they're allowed to see go into the file, and only their pages.
+  - For Author, it contains all the data.
+
 ## Printing
 
 **Print layout** has two modes:

@@ -1,17 +1,17 @@
 'use strict';
 /* Gridline visuals: data shaping and SVG/HTML renderers for every visual type */
 let charts=[];
-const VTYPES=[['card','Card'],['multicard','Multi-row card'],['kpi','KPI'],['gauge','Gauge'],['bar','Bar'],['column','Column'],['line','Line'],['area','Area'],['combo','Line and column'],['pie','Pie / donut'],['treemap','Treemap'],['funnel','Funnel'],['waterfall','Waterfall'],['scatter','Scatter'],['table','Table'],['matrix','Matrix'],['slicer','Slicer'],['text','Text box'],['image','Image'],['shape','Shape']];
+const VTYPES=[['card','Card'],['multicard','Multi-row card'],['kpi','KPI'],['gauge','Gauge'],['bar','Bar'],['column','Column'],['line','Line'],['area','Area'],['combo','Line and column'],['pie','Pie / donut'],['treemap','Treemap'],['funnel','Funnel'],['waterfall','Waterfall'],['scatter','Scatter'],['table','Table'],['matrix','Matrix'],['slicer','Slicer'],['text','Text box'],['image','Image'],['shape','Shape'],['block','Tooltip block']];
 const ICON={card:'<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 14h4M7 10h10"/>',multicard:'<path d="M4 6h10M4 12h10M4 18h10M17 6h3M17 12h3M17 18h3"/>',kpi:'<path d="M3 17l5-5 4 3 7-8"/><path d="M15 7h4v4"/>',gauge:'<path d="M4 17a8 8 0 0 1 16 0"/><path d="M12 17l4-5"/>',
   bar:'<path d="M4 6h12M4 12h16M4 18h8"/>',column:'<path d="M6 20V10M12 20V4M18 20v-7"/>',line:'<path d="M3 17l5-6 4 3 8-9"/>',area:'<path d="M3 18l5-7 4 3 8-8v12H3z" fill="currentColor" fill-opacity=".25"/>',combo:'<path d="M6 20v-6M12 20v-9M18 20v-4"/><path d="M3 10l6-4 6 3 6-5"/>',
   pie:'<circle cx="12" cy="12" r="8"/><path d="M12 4v8h8"/>',treemap:'<rect x="3" y="4" width="18" height="16"/><path d="M12 4v16M12 12h9M3 14h9"/>',funnel:'<path d="M3 5h18M6 10h12M9 15h6M11 20h2"/>',waterfall:'<path d="M5 20V9M10 9V5M15 5v6M20 11v9"/>',scatter:'<circle cx="7" cy="16" r="1.5"/><circle cx="11" cy="10" r="1.5"/><circle cx="16" cy="13" r="1.5"/><circle cx="18" cy="6" r="1.5"/>',
-  table:'<rect x="3" y="5" width="18" height="14"/><path d="M3 10h18M3 15h18M10 5v14"/>',matrix:'<rect x="3" y="5" width="18" height="14"/><path d="M3 9h18M8 5v14M14 5v14M3 14h18"/>',slicer:'<path d="M4 5h16l-6 7v6l-4 2v-8z"/>',text:'<path d="M5 6h14M12 6v13"/>',image:'<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M3 17l5-5 4 4 3-3 6 5"/>',shape:'<rect x="4" y="5" width="9" height="9"/><circle cx="16" cy="15" r="5"/>'};
+  table:'<rect x="3" y="5" width="18" height="14"/><path d="M3 10h18M3 15h18M10 5v14"/>',matrix:'<rect x="3" y="5" width="18" height="14"/><path d="M3 9h18M8 5v14M14 5v14M3 14h18"/>',slicer:'<path d="M4 5h16l-6 7v6l-4 2v-8z"/>',text:'<path d="M5 6h14M12 6v13"/>',image:'<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M3 17l5-5 4 4 3-3 6 5"/>',shape:'<rect x="4" y="5" width="9" height="9"/><circle cx="16" cy="15" r="5"/>',block:'<rect x="3" y="4" width="18" height="13" rx="2" stroke-dasharray="3 2"/><path d="M8 17l-1 4 5-4"/>',tippage:'<rect x="3" y="3" width="18" height="14" rx="2"/><path d="M8 17l-1 4 5-4M7 8h10M7 12h6"/>'};
 const icon=t=>`<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[t]||''}</svg>`;
-const DEFSIZE={card:[240,120],multicard:[300,190],kpi:[300,180],gauge:[300,220],bar:[440,300],column:[480,300],line:[540,300],area:[540,300],combo:[580,320],pie:[360,300],treemap:[480,300],funnel:[380,300],waterfall:[540,300],scatter:[480,320],table:[620,380],matrix:[660,380],slicer:[300,110],text:[440,70],image:[260,180],shape:[260,140]};
+const DEFSIZE={card:[240,120],multicard:[300,190],kpi:[300,180],gauge:[300,220],bar:[440,300],column:[480,300],line:[540,300],area:[540,300],combo:[580,320],pie:[360,300],treemap:[480,300],funnel:[380,300],waterfall:[540,300],scatter:[480,320],table:[620,380],matrix:[660,380],slicer:[300,110],text:[440,70],image:[260,180],shape:[260,140],block:[460,320]};
 const note=t=>`<div class="note">${esc(t)}</div>`;
 function vtitle(v){if(v.title)return v.title;const f=fld(v.field),lg=fld(v.legend),ms=(v.measures||[]).filter(Boolean),by=f?' by '+f.col:'';
   switch(v.type){case'table':return'Table';case'matrix':return ms.join(', ')+by+(lg?' and '+lg.col:'');case'card':case'gauge':case'kpi':return v.measure||'';case'multicard':return ms.join(', ');
-    case'scatter':return(v.yMeasure||'Y')+' vs '+(v.xMeasure||'X')+by;case'slicer':return f?f.col:'Slicer';case'text':case'image':case'shape':return'';
+    case'scatter':return(v.yMeasure||'Y')+' vs '+(v.xMeasure||'X')+by;case'slicer':return f?f.col:'Slicer';case'text':case'image':case'shape':return'';case'block':return'Tooltip block';
     case'pie':case'treemap':case'funnel':case'waterfall':return(v.measure||'')+by;case'combo':return[...ms,...(v.lineMeasures||[])].join(' and ')+by;
     default:return ms.join(', ')+by+(lg?' and '+lg.col:'')}}
 
@@ -69,7 +69,8 @@ function xyChart(W,H,v,d,P,o){const ls=+F(v,'labelSize'),labels=F(v,'labels'),lw
   const nb=bars.length,inner=band*(1-gap),sub=stacked?inner:inner/Math.max(nb,1),pos=new Array(n).fill(0),neg=new Array(n).fill(0);
   bars.forEach((s,si)=>s.vals.forEach((x,i)=>{if(x==null||x===0)return;let a=0,b=x;if(stacked){if(x>=0){a=pos[i];pos[i]+=x}else{a=neg[i];neg[i]+=x}b=a+x}
     const off=cp(i)-inner/2+(stacked?0:si*sub),p0=vp(a,0),p1=vp(b,0),col=colOf(s,i),th=Math.max(.5,sub-(stacked||nb<2?0:1)),len=Math.max(.5,Math.abs(p1-p0));
-    const tip=`<title>${esc(cats[i])}${S.length>1?' · '+esc(s.name):''}: ${fv(v,x,s.m)}</title>`;
+    const tip=`<title>${esc(cats[i])}
+${esc(s.name)}: ${fv(v,x,s.m)}</title>`;
     g+=horiz?`<rect x="${Math.min(p0,p1).toFixed(1)}" y="${off.toFixed(1)}" width="${len.toFixed(1)}" height="${th.toFixed(1)}" fill="${col}" class="mk${dim(cats[i])}"${clickAttr(v,cats[i],o)}>${tip}</rect>`
       :`<rect x="${off.toFixed(1)}" y="${Math.min(p0,p1).toFixed(1)}" width="${th.toFixed(1)}" height="${len.toFixed(1)}" fill="${col}" class="mk${dim(cats[i])}"${clickAttr(v,cats[i],o)}>${tip}</rect>`;
     if(labels){const tx=fv(v,x,s.m);
@@ -83,7 +84,8 @@ function xyChart(W,H,v,d,P,o){const ls=+F(v,'labelSize'),labels=F(v,'labels'),lw
     for(const sg of segs){const top=pathD(sg.map(p=>[p[0],p[1]]),smooth);
       if(s.kind==='area')g+=`<path d="${top} L${sg.slice().reverse().map(p=>p[0].toFixed(1)+' '+p[2].toFixed(1)).join(' L')} Z" fill="${col}" fill-opacity="${stackArea?.7:.2}" stroke="none"/>`;
       g+=`<path d="${top}" class="ln" stroke="${col}" stroke-width="${lw}"/>`}
-    pts.forEach((p,i)=>{if(!p)return;if(markers)g+=`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${Math.max(2.5,lw+.6)}" fill="${col}" class="mk${dim(cats[i])}"${clickAttr(v,cats[i],o)}><title>${esc(cats[i])} · ${esc(s.name)}: ${fv(v,s.vals[i],s.m)}</title></circle>`;
+    pts.forEach((p,i)=>{if(!p)return;if(markers)g+=`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${Math.max(2.5,lw+.6)}" fill="${col}" class="mk${dim(cats[i])}"${clickAttr(v,cats[i],o)}><title>${esc(cats[i])}
+${esc(s.name)}: ${fv(v,s.vals[i],s.m)}</title></circle>`;
       if(labels)g+=`<text x="${p[0].toFixed(1)}" y="${(p[1]-7).toFixed(1)}" text-anchor="middle" class="dl" style="font-size:${ls}px">${esc(fv(v,s.vals[i],s.m))}</text>`});
     if(stackArea)s.vals.forEach((x,i)=>{base[i]+=x||0})});
   if(!bars.length&&!markers&&!o.print)cats.forEach((c,i)=>{g+=`<rect x="${(cp(i)-band/2).toFixed(1)}" y="${fr.pt}" width="${band.toFixed(1)}" height="${fr.ih}" fill="transparent"${clickAttr(v,c,o)}><title>${esc(c)}</title></rect>`});
@@ -93,7 +95,8 @@ function waterfallSVG(W,H,v,d,P,o){const s=d.series[0];let run=0;const segs=d.ca
   const ext=segs.flatMap(x=>[x.a,x.b]),sc=niceScale(Math.min(0,...ext),Math.max(0,...ext)),labels=F(v,'labels'),ls=+F(v,'labelSize'),maxLab=labels?Math.max(...segs.map(x=>fv(v,x.x,s.m).length)):0;
   const fr=frame(W,H,v,segs.map(x=>x.c),sc,sc,{labels,maxLab,mA:[s.m]}),{vp,cp,band}=fr,w=band*(1-+F(v,'gap')/100),sel=selOf(v,P,o);let g=fr.g;
   segs.forEach((x,i)=>{const y0=vp(x.a,0),y1=vp(x.b,0),col=x.total?mainColor(v):x.x>=0?M.theme.up:M.theme.down,dm=sel&&!x.total&&sel.value!==String(x.c)?' dim':'';
-    g+=`<rect x="${(cp(i)-w/2).toFixed(1)}" y="${Math.min(y0,y1).toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(.5,Math.abs(y1-y0)).toFixed(1)}" fill="${col}" class="mk${dm}"${x.total?'':clickAttr(v,x.c,o)}><title>${esc(x.c)}: ${fv(v,x.x,s.m)}</title></rect>`;
+    g+=`<rect x="${(cp(i)-w/2).toFixed(1)}" y="${Math.min(y0,y1).toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(.5,Math.abs(y1-y0)).toFixed(1)}" fill="${col}" class="mk${dm}"${x.total?'':clickAttr(v,x.c,o)}><title>${esc(x.c)}
+${esc(s.m)}: ${fv(v,x.x,s.m)}</title></rect>`;
     if(i<segs.length-1)g+=`<line x1="${(cp(i)+w/2).toFixed(1)}" x2="${(cp(i+1)-w/2).toFixed(1)}" y1="${y1.toFixed(1)}" y2="${y1.toFixed(1)}" class="gl" stroke-dasharray="3 3"/>`;
     if(labels)g+=`<text x="${cp(i).toFixed(1)}" y="${(Math.min(y0,y1)-4).toFixed(1)}" text-anchor="middle" class="dl" style="font-size:${ls}px">${esc(fv(v,x.x,s.m))}</text>`});
   return svgWrap(W,H,g,fr.fs)}
@@ -103,7 +106,9 @@ function arcPath(cx,cy,r,r0,a0,a1){if(a1-a0>=2*Math.PI-1e-6)a1=a0+2*Math.PI-1e-4
 function pieSVG(W,H,v,d,P,o){const s=d.series[0],items=d.cats.map((c,i)=>({c,x:Math.max(0,s.vals[i]||0),i})).filter(x=>x.x>0),tot=items.reduce((a,b)=>a+b.x,0)||1;
   const labels=F(v,'labels'),ls=+F(v,'labelSize'),r=Math.max(10,Math.min(W,H)/2-4),r0=r*+F(v,'hole')/100,cx=W/2,cy=H/2,sel=selOf(v,P,o),vary=F(v,'vary');let a=-Math.PI/2,g='';
   for(const it of items){const a1=a+it.x/tot*2*Math.PI,col=vary?pal(it.i):mainColor(v),dm=sel&&sel.value!==String(it.c)?' dim':'';
-    g+=`<path d="${arcPath(cx,cy,r,r0,a,a1)}" fill="${col}" stroke="var(--pie-sep,#fff)" stroke-width="1.5" class="mk${dm}"${clickAttr(v,it.c,o)}><title>${esc(it.c)}: ${fv(v,it.x,s.m)} (${(it.x/tot*100).toFixed(1)}%)</title></path>`;
+    g+=`<path d="${arcPath(cx,cy,r,r0,a,a1)}" fill="${col}" stroke="var(--pie-sep,#fff)" stroke-width="1.5" class="mk${dm}"${clickAttr(v,it.c,o)}><title>${esc(it.c)}
+${esc(s.m)}: ${fv(v,it.x,s.m)}
+Share: ${(it.x/tot*100).toFixed(1)}%</title></path>`;
     const fr=it.x/tot;if(labels&&fr>=.045){const m=(a+a1)/2,rr=r0?(r+r0)/2:r*.64;g+=`<text x="${(cx+rr*Math.cos(m)).toFixed(1)}" y="${(cy+rr*Math.sin(m)+ls*.35).toFixed(1)}" text-anchor="middle" class="dl in" style="font-size:${ls}px">${(fr*100).toFixed(0)}%</text>`}a=a1}
   if(r0>=r*.4){const vs=Math.min(+F(v,'valueSize')*.7,r0*.38);g+=`<text x="${cx}" y="${cy+vs*.35}" text-anchor="middle" class="dv" style="font-size:${vs.toFixed(0)}px">${esc(fv(v,tot,s.m))}</text>`}
   return svgWrap(W,H,g,11)}
@@ -113,13 +118,15 @@ function squarify(items,x,y,w,h){const total=items.reduce((a,b)=>a+b.v,0)||1,sc=
   while(rest.length){const len=Math.min(w,h),it=rest[0];if(!row.length||worst([...row,it],len)<=worst(row,len)){row.push(it);rest.shift()}else{lay(row);row=[]}}if(row.length)lay(row);return out}
 function treemapSVG(W,H,v,d,P,o){const s=d.series[0],items=d.cats.map((c,i)=>({c,v:Math.max(0,s.vals[i]||0),i})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v),labels=F(v,'labels'),ls=+F(v,'labelSize'),sel=selOf(v,P,o),vary=F(v,'vary');let g='';
   for(const r of squarify(items,0,0,W,H)){const col=vary?pal(r.i):mainColor(v),dm=sel&&sel.value!==String(r.c)?' dim':'';
-    g+=`<rect x="${(r.x+1).toFixed(1)}" y="${(r.y+1).toFixed(1)}" width="${Math.max(0,r.w-2).toFixed(1)}" height="${Math.max(0,r.h-2).toFixed(1)}" fill="${col}" rx="2" class="mk${dm}"${clickAttr(v,r.c,o)}><title>${esc(r.c)}: ${fv(v,r.v,s.m)}</title></rect>`;
+    g+=`<rect x="${(r.x+1).toFixed(1)}" y="${(r.y+1).toFixed(1)}" width="${Math.max(0,r.w-2).toFixed(1)}" height="${Math.max(0,r.h-2).toFixed(1)}" fill="${col}" rx="2" class="mk${dm}"${clickAttr(v,r.c,o)}><title>${esc(r.c)}
+${esc(s.m)}: ${fv(v,r.v,s.m)}</title></rect>`;
     if(labels&&r.w>46&&r.h>ls*2+8){const mx=Math.floor((r.w-10)/(ls*.6));g+=`<text x="${(r.x+7).toFixed(1)}" y="${(r.y+ls+6).toFixed(1)}" class="dl in" style="font-size:${ls}px;font-weight:600">${esc(String(r.c).length>mx?String(r.c).slice(0,mx-1)+'…':r.c)}</text><text x="${(r.x+7).toFixed(1)}" y="${(r.y+ls*2+9).toFixed(1)}" class="dl in" style="font-size:${ls}px">${esc(fv(v,r.v,s.m))}</text>`}}
   return svgWrap(W,H,g,11)}
 function funnelSVG(W,H,v,d,P,o){const s=d.series[0],items=d.cats.map((c,i)=>({c,x:Math.max(0,s.vals[i]||0),i})).filter(x=>x.x>0).sort((a,b)=>b.x-a.x);if(!items.length)return'';
   const fs=+F(v,'axisSize'),ls=+F(v,'labelSize'),lw=clamp(Math.max(...items.map(x=>String(x.c).length))*fs*.58+12,40,W*.35),iw=W-lw-8,rh=H/items.length,bh=rh*(1-+F(v,'gap')/100),mx=items[0].x,sel=selOf(v,P,o),vary=F(v,'vary');let g='';
   items.forEach((it,i)=>{const w=Math.max(2,it.x/mx*iw),x=lw+(iw-w)/2,y=i*rh+(rh-bh)/2,col=vary?pal(it.i):mainColor(v),dm=sel&&sel.value!==String(it.c)?' dim':'';
-    g+=T(lw-8,y+bh/2+fs*.35,String(it.c),'end')+`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${bh.toFixed(1)}" fill="${col}" rx="2" class="mk${dm}"${clickAttr(v,it.c,o)}><title>${esc(it.c)}: ${fv(v,it.x,s.m)}</title></rect>`;
+    g+=T(lw-8,y+bh/2+fs*.35,String(it.c),'end')+`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${bh.toFixed(1)}" fill="${col}" rx="2" class="mk${dm}"${clickAttr(v,it.c,o)}><title>${esc(it.c)}
+${esc(s.m)}: ${fv(v,it.x,s.m)}</title></rect>`;
     if(F(v,'labels')&&bh>ls+2){const t=fv(v,it.x,s.m)+(i?` · ${(it.x/mx*100).toFixed(0)}%`:''),inside=w>t.length*ls*.6+10;g+=`<text x="${(inside?lw+iw/2:x+w+6).toFixed(1)}" y="${(y+bh/2+ls*.35).toFixed(1)}" text-anchor="${inside?'middle':'start'}" class="dl${inside?' in':''}" style="font-size:${ls}px">${esc(t)}</text>`}});
   return svgWrap(W,H,g,fs)}
 function scatterData(v,ctx){const f=fld(v.field);if(!f||!v.xMeasure||!v.yMeasure)return{err:'Add a details field, an X measure and a Y measure (Build tab)'};try{colCheck(f.table,f.col)}catch(e){return errOf(e,v.field)}
@@ -134,7 +141,9 @@ function scatterSVG(W,H,v,d,P,o){const fs=+F(v,'axisSize'),cw=fs*.58,xs=d.pts.ma
   for(const t of sx.ticks){if(grid)g+=`<line y1="${pt}" y2="${pt+ih}" x1="${X(t).toFixed(1)}" x2="${X(t).toFixed(1)}" class="gl"/>`;if(showX)g+=T(X(t),pt+ih+fs+4,fx(t),'middle')}
   if(showX)g+=T(pl+iw,H-3,v.xMeasure,'end','ax at');if(showY)g+=T(pl,fs,v.yMeasure,'start','ax at');
   d.pts.forEach((p,i)=>{const r=v.sizeMeasure?4+16*Math.sqrt(Math.abs(p.z||0)/zm):5.5,col=vary?pal(i):mainColor(v),dm=sel&&sel.value!==String(p.c)?' dim':'';
-    g+=`<circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="${r.toFixed(1)}" fill="${col}" fill-opacity=".75" stroke="${col}" class="mk${dm}"${clickAttr(v,p.c,o)}><title>${esc(p.c)}: ${esc(v.xMeasure)} ${fx(p.x)}, ${esc(v.yMeasure)} ${fy(p.y)}</title></circle>`;
+    g+=`<circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="${r.toFixed(1)}" fill="${col}" fill-opacity=".75" stroke="${col}" class="mk${dm}"${clickAttr(v,p.c,o)}><title>${esc(p.c)}
+${esc(v.xMeasure)}: ${fx(p.x)}
+${esc(v.yMeasure)}: ${fy(p.y)}${v.sizeMeasure&&p.z!=null?'\n'+esc(v.sizeMeasure)+': '+fv(v,p.z,v.sizeMeasure):''}</title></circle>`;
     if(labels)g+=`<text x="${(X(p.x)+r+3).toFixed(1)}" y="${(Y(p.y)+ls*.35).toFixed(1)}" class="dl" style="font-size:${ls}px">${esc(p.c)}</text>`});
   return svgWrap(W,H,g,fs)}
 function gaugeSVG(W,H,v,d){const vs=+F(v,'valueSize'),r=Math.max(20,Math.min(W/2-10,H-vs*.4-26)),cx=W/2,cy=Math.min(H-20,r+12+(H-r-32)/2),th=r*+F(v,'gaugeWidth')/100,f=clamp((d.v||0)/(d.max||1),0,1);
@@ -188,7 +197,7 @@ function colStats(ms,rowsVals){const st={};ms.forEach((m,i)=>{const xs=rowsVals.
 function tStyle(v){const hb=F(v,'headerBg'),hc=F(v,'headerColor');return{th:`${hb?'background:'+hb+';':''}${hc?'color:'+hc+';':''}`,cls:`gt${F(v,'gridLines')?'':' nolines'}${F(v,'compact')?' compact':''}`,band:i=>F(v,'band')&&i%2?`background:${F(v,'bandColor')||'color-mix(in srgb,var(--ink) 5%,transparent)'};`:''}}
 function tableHTML(v,d,a=0,b=d.rows?.length,o={}){if(d.err)return errBox(d.err);const ts=tStyle(v),st=colStats(d.ms,d.rows.map(r=>r.vals));
   const head=`<tr>${d.cols.map(c=>`<th style="${ts.th}">${esc(c.col)}</th>`).join('')}${d.ms.map(m=>`<th class="n" style="${ts.th}">${esc(m)}</th>`).join('')}</tr>`;
-  const body=d.rows.slice(a,b).map((r,ri)=>`<tr style="${ts.band(a+ri)}">${r.k.map((x,i)=>`<td>${i===0&&v.drill&&page(v.drill)&&!o.print?`<button class="drill" data-a="drill" data-to="${esc(v.drill)}" data-field="${esc(d.cols[0].table+'['+d.cols[0].col+']')}" data-v="${esc(x)}">${esc(x)}</button>`:esc(x)}</td>`).join('')}${r.vals.map((x,i)=>{const[bg,ic]=cfStyle(v,d.ms[i],x,st);return`<td class="n" style="${bg}">${ic}${fv(v,x,d.ms[i],'long')}</td>`}).join('')}</tr>`).join('');
+  const body=d.rows.slice(a,b).map((r,ri)=>`<tr style="${ts.band(a+ri)}"${o.print?'':` data-vis="${esc(v.id)}" data-v="${esc(r.k[0])}"`}>${r.k.map((x,i)=>`<td>${i===0&&v.drill&&page(v.drill)&&!o.print?`<button class="drill" data-a="drill" data-to="${esc(v.drill)}" data-field="${esc(d.cols[0].table+'['+d.cols[0].col+']')}" data-v="${esc(x)}">${esc(x)}</button>`:esc(x)}</td>`).join('')}${r.vals.map((x,i)=>{const[bg,ic]=cfStyle(v,d.ms[i],x,st);return`<td class="n" style="${bg}">${ic}${fv(v,x,d.ms[i],'long')}</td>`}).join('')}</tr>`).join('');
   const tot=b>=d.rows.length&&d.ms.length&&F(v,'totals')?`<tr class="tot"><td colspan="${d.cols.length}">Total</td>${d.tot.map((x,i)=>`<td class="n">${fv(v,x,d.ms[i],'long')}</td>`).join('')}</tr>`:'';
   return`${!o.print&&d.notes.length?`<div class="noacc">${LOCK}<span>${esc(d.notes.join('. '))}</span></div>`:''}<div class="${o.print?'':'tscroll'}"><table class="${ts.cls}"><thead>${head}</thead><tbody>${body}${tot}</tbody></table></div>`}
 function matrixData(v,ctx){const rf=fld(v.field),cf=fld(v.legend);let ms=(v.measures||[]).filter(Boolean);if(!rf||!ms.length)return{err:'Add rows and at least one value (Build tab)'};
@@ -234,5 +243,6 @@ function visBody(v,P,ctx,o={}){const fig=(draw,extra='')=>{const id='ch'+charts.
     case'slicer':return slicerHTML(v,P);
     case'text':return textHTML(v,ctx);
     case'image':return imageHTML(v);
-    case'shape':return shapeHTML(v)}
+    case'shape':return shapeHTML(v);
+    case'block':return`<div class="blk"><span>${esc(v.title||'Tooltip block')}</span><small>Put visuals inside this frame. They show as the tooltip.</small></div>`}
   return note('Unknown visual type')}

@@ -54,7 +54,7 @@ button,select,input,textarea{font:inherit;color:inherit}
 .rail button{display:flex;flex-direction:column;align-items:center;gap:3px;border:1px solid transparent;background:none;border-radius:8px;padding:8px 2px;font-size:11px;cursor:pointer;color:var(--ink)}
 .rail button:hover{background:var(--hover)}
 .rail button[aria-pressed=true]{background:var(--bg);border-color:var(--rline);color:var(--acc);font-weight:600;box-shadow:inset 3px 0 0 var(--acc)}
-.work{flex:1;overflow:auto;background:var(--ws);padding:22px 26px 40px;position:relative;min-width:0}
+.work{flex:1;overflow:auto;background:var(--ws);padding:22px 26px 40px;position:relative;min-width:0;scrollbar-gutter:stable}
 .work.v-report{background:var(--ws)}
 .pane{flex:none;width:340px;background:var(--bg);border-left:1px solid var(--rline);overflow:auto;padding:12px 14px 40px}
 .pagebar{flex:none;display:flex;gap:2px;align-items:flex-end;background:var(--rib1);border-top:1px solid var(--rline);padding:0 10px 0 78px;height:34px;overflow-x:auto}
@@ -134,7 +134,7 @@ tr.tot td{font-weight:600;border-top:2px solid var(--ink);border-bottom:0}
 /* ---------- canvas ---------- */
 .cwrap{position:relative;width:100%}
 .csize{position:relative;margin:0 auto}
-.canvas{position:absolute;top:0;left:0;transform-origin:0 0;background:var(--bg);color:var(--ink);box-shadow:0 3px 14px rgba(0,0,30,.2),0 0 0 1px rgba(0,0,30,.06);overflow:hidden;--mut:color-mix(in srgb,var(--ink) 62%,transparent);--line:color-mix(in srgb,var(--ink) 13%,transparent);--track:color-mix(in srgb,var(--ink) 10%,transparent)}
+.canvas{isolation:isolate;position:absolute;top:0;left:0;transform-origin:0 0;background:var(--bg);color:var(--ink);box-shadow:0 3px 14px rgba(0,0,30,.2),0 0 0 1px rgba(0,0,30,.06);overflow:hidden;--mut:color-mix(in srgb,var(--ink) 62%,transparent);--line:color-mix(in srgb,var(--ink) 13%,transparent);--track:color-mix(in srgb,var(--ink) 10%,transparent)}
 .gridov{position:absolute;inset:0;pointer-events:none;background-image:radial-gradient(circle,color-mix(in srgb,var(--ink) 25%,transparent) 1px,transparent 1.4px);z-index:0}
 .empty{position:absolute;inset:0;display:grid;place-items:center;color:var(--mut);font-size:18px;text-align:center;padding:40px}
 .vis{display:flex;flex-direction:column;overflow:hidden;position:relative}
@@ -158,7 +158,7 @@ tr.tot td{font-weight:600;border-top:2px solid var(--ink);border-bottom:0}
 .h-n{left:50%;top:0;cursor:ns-resize}.h-s{left:50%;top:100%;cursor:ns-resize}.h-e{left:100%;top:50%;cursor:ew-resize}.h-w{left:0;top:50%;cursor:ew-resize}
 .h-ne{left:100%;top:0;cursor:nesw-resize}.h-sw{left:0;top:100%;cursor:nesw-resize}.h-nw{left:0;top:0;cursor:nwse-resize}.h-se{left:100%;top:100%;cursor:nwse-resize}
 .vsize{position:absolute;right:calc(4px * var(--ik,1));bottom:calc(4px * var(--ik,1));font:600 calc(11px * var(--ik,1))/1.2 Inter,sans-serif;background:var(--acc);color:#fff;padding:calc(2px * var(--ik,1)) calc(6px * var(--ik,1));border-radius:4px;z-index:6;pointer-events:none}
-.guide{position:absolute;pointer-events:none;z-index:40}
+.guide{position:absolute;pointer-events:none;z-index:9500}
 .guide.gv{top:0;bottom:0;width:0;border-left:calc(1px * var(--ik,1)) dashed #e0446a}
 .guide.gh{left:0;right:0;height:0;border-top:calc(1px * var(--ik,1)) dashed #e0446a}
 .ax{fill:var(--mut)}.ax.at{font-weight:600}
@@ -194,7 +194,7 @@ tr.tot td{font-weight:600;border-top:2px solid var(--ink);border-bottom:0}
 .slb .chip[aria-pressed=true]{background:var(--sel);border-color:var(--sel)}
 .ddb{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;min-height:34px;padding:3px 10px;border:1px solid var(--line);border-radius:7px;background:var(--bg);cursor:pointer;text-align:left}
 .ddb span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ddp{position:fixed;z-index:60;background:var(--bg);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,30,.25);padding:10px;max-height:330px;display:flex;flex-direction:column}
+.ddp{position:fixed;z-index:99000;background:var(--bg);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,30,.25);padding:10px;max-height:330px;display:flex;flex-direction:column}
 .sll{overflow:auto;flex:1;min-height:0}
 .sli{display:flex;gap:8px;align-items:center;padding:3px 2px;cursor:pointer;font-size:13px}
 .slq{width:100%;min-height:30px!important;margin-bottom:4px;flex:none}
@@ -275,14 +275,44 @@ pre.sql{background:var(--zone);padding:10px 12px;border-radius:8px;white-space:p
 .pslc{min-width:240px;max-width:380px;flex:1}
 .cont{font-size:11px;color:#5b6275;font-weight:400}
 
-#toast{position:fixed;left:50%;bottom:40px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:8px;font-size:13.5px;z-index:90;max-width:90vw;opacity:0;pointer-events:none;transition:opacity .2s}
+/* ---------- web view: published look, tooltips, visual menu ---------- */
+body.published .rtop,body.published .rcmds,body.published .rail,body.published .pane,body.published .statusbar{display:none!important}
+body.published .work{padding:0;background:var(--pgbg,var(--bg))}
+body.published .canvas{box-shadow:none}
+body.published .viewbar{margin:8px auto;max-width:none;border-radius:0 6px 6px 0}
+body.published .pagebar{padding-left:10px;height:34px;background:var(--rib2)}
+body.published .ptab{padding:4px 14px 6px;font-size:12.5px}
+body.published .flow{max-width:none;margin:0;padding:10px}
+.canvas.spread{box-shadow:none}
+.work.v-report:has(.canvas.spread){padding:12px 14px}
+body.published .work.v-report:has(.canvas.spread){padding:0}
+.pagebar .sp{flex:1}
+.pbi{flex:none;align-self:center;display:grid;place-items:center;border:1px solid transparent;background:none;border-radius:6px;padding:3px 7px;cursor:pointer;color:var(--mut)}
+.pbi:hover{background:var(--hover);color:var(--ink);border-color:var(--rline)}
+.vmb{position:absolute;top:4px;right:4px;z-index:6;width:28px;height:22px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);opacity:0;cursor:pointer;font:700 14px/1 Inter,sans-serif;letter-spacing:1px;transition:opacity .15s}
+.vis:hover>.vmb,.vmb:focus-visible{opacity:.95}
+body.capturing .vmb{display:none}
+.vpop{position:fixed;z-index:99000;background:var(--bg);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,30,.25);padding:5px;min-width:230px;display:flex;flex-direction:column}
+.vpop button{display:flex;align-items:center;gap:10px;border:0;background:none;padding:7px 10px;border-radius:6px;cursor:pointer;text-align:left;font-size:13.5px;color:var(--ink)}
+.vpop button:hover{background:var(--hover)}
+.tip{position:fixed;z-index:100000;pointer-events:none;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:9px;box-shadow:0 8px 26px rgba(0,0,30,.24);padding:8px 11px;font-size:12.5px;max-width:340px;font-family:Inter,'Segoe UI',sans-serif}
+.tip.blocktip{max-width:none;padding:6px}
+.tipt>b{display:block;margin-bottom:4px;font-size:13px}
+.tipt .tr{display:flex;justify-content:space-between;gap:18px;line-height:1.5}
+.tipt .tr span:first-child{color:var(--mut)}.tipt .tr span:last-child{font-weight:600;font-variant-numeric:tabular-nums}
+.tiph{display:flex;gap:8px;align-items:baseline;padding:2px 4px 6px;font-size:12.5px}.tiph span{color:var(--mut)}
+.tipsz{position:relative;overflow:hidden;border-radius:6px}
+.tipb{position:absolute;top:0;left:0;transform-origin:0 0;background:var(--bg);--mut:color-mix(in srgb,var(--ink) 62%,transparent);--line:color-mix(in srgb,var(--ink) 13%,transparent)}
+.vis.t-block{background:transparent!important;box-shadow:none!important;border:2px dashed color-mix(in srgb,var(--acc) 55%,transparent)!important;border-radius:12px!important;padding:6px!important}
+.blk{display:flex;flex-direction:column;gap:2px}.blk span{font-weight:600;color:var(--acc);font-size:13px}.blk small{color:var(--mut);font-size:11px}
+#toast{position:fixed;left:50%;bottom:40px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:8px;font-size:13.5px;z-index:100001;max-width:90vw;opacity:0;pointer-events:none;transition:opacity .2s}
 #toast.on{opacity:1}
 
 @media(max-width:1000px){.pane{position:fixed;right:0;top:126px;bottom:60px;width:min(340px,100%);z-index:30;box-shadow:-8px 0 24px rgba(0,0,30,.2)}}
 @media(max-width:700px){.rail{width:54px;padding:6px 3px}.rail span{font-size:10px}.rtools input{display:none}.work{padding:12px}.pagebar{padding-left:60px}.brand span{display:none}}
 @media print{
   html,body,#app{height:auto;overflow:visible;display:block;background:#fff}
-  .rtop,.rcmds,.rail,.pane,.pagebar,.statusbar,#toast,.ddp,.work>:not(#sheets){display:none!important}
+  .rtop,.rcmds,.rail,.pane,.pagebar,.statusbar,#toast,#tip,.vpop,.ddp,.work>:not(#sheets){display:none!important}
   .main{display:block}.work{overflow:visible;padding:0;background:#fff}
   .sheets{display:block;margin:0}
   .sw{width:auto!important;height:auto!important;overflow:visible;break-after:page;page-break-after:always}
@@ -308,6 +338,7 @@ pre.sql{background:var(--zone);padding:10px 12px;border-radius:8px;white-space:p
 <input type="file" id="csvFile" accept=".csv,.txt,.tsv,text/csv" multiple hidden>
 <input type="file" id="openFile" accept=".justbi,.gridline,.json,application/json" hidden>
 <div id="toast" role="status" aria-live="polite"></div>
+<div id="tip" class="tip" hidden></div>
 <script>
 'use strict';
 /* Gridline engine: data model, CSV import, DAX-lite formulas, filter context, security, number formatting */
@@ -574,7 +605,7 @@ const FSPEC=[
   {s:'Text box',t:['text'],it:[['textSize','Size','num',[8,120]],['textColor','Colour','color'],['textAlign','Alignment','sel',AL],['textBold','Bold','bool'],['vAlign','Vertical position','sel',[['start','Top'],['center','Middle'],['end','Bottom']]]]},
   {s:'Image',t:['image'],it:[['fit','Fit','sel',[['contain','Fit'],['cover','Fill'],['fill','Stretch']]]]},
   {s:'Shape',t:['shape'],it:[['shape','Shape','sel',[['rect','Rectangle'],['ellipse','Ellipse'],['line','Line']]],['fill','Fill','color'],['fillAlpha','Transparency %','range',[0,100]],['stroke','Outline','color'],['strokeWidth','Outline width','num',[0,20]],['radius','Rounded corners','num',[0,200]]]}];
-const D={titleShow:v=>!['card','slicer','text','image','shape','multicard'].includes(v.type),titleSize:15,titleColor:'',titleBold:true,titleAlign:'left',titleBg:'',
+const D={titleShow:v=>!['card','slicer','text','image','shape','multicard','block'].includes(v.type),titleSize:15,titleColor:'',titleBold:true,titleAlign:'left',titleBg:'',
   bg:'',bgAlpha:v=>['text','image'].includes(v.type)?100:0,border:v=>v.type==='shape'?false:M.theme.border,borderColor:()=>M.theme.borderColor,borderWidth:1,radius:v=>v.type==='shape'?0:M.theme.radius,shadow:v=>['text','image','shape'].includes(v.type)?false:M.theme.shadow,
   pad:v=>['text','image','shape'].includes(v.type)?4:v.type==='slicer'?10:14,font:()=>M.theme.font,fontSize:13,fontColor:'',color:'',vary:v=>['pie','treemap','funnel'].includes(v.type),
   labels:v=>['bar','pie','treemap','funnel','waterfall'].includes(v.type),labelSize:11,labelColor:'',xAxis:true,yAxis:true,grid:true,axisSize:11,legend:true,legendPos:'top',units:'auto',decimals:'',
@@ -612,7 +643,7 @@ function ctl(cur,key,label,type,arg,act,extra=''){const id='f_'+act+'_'+key+(ext
     case'measure':return`<label>${esc(label)}<select id="${id}" ${da}><option value="">All measures</option>${M.measures.map(m=>`<option${m.name===cur?' selected':''}>${esc(m.name)}</option>`).join('')}</select></label>`;
     case'color':return`<label>${esc(label)}<span class="crow"><input type="color" id="${id}" ${da} value="${hex6(cur)}"><span class="note">${cur?esc(cur):'Automatic'}</span>${cur?`<button class="btn sm" data-a="${act}clr" data-k="${esc(key)}"${extra}>Reset</button>`:''}</span></label>`}
   return''}
-function paneFormat(v){const sec=FSPEC.filter(x=>(!x.t||x.t.includes(v.type))&&!(x.not||[]).includes(v.type));
+function paneFormat(v){const sec=v.type==='block'?[]:FSPEC.filter(x=>(!x.t||x.t.includes(v.type))&&!(x.not||[]).includes(v.type));
   return`<div class="row" style="margin-bottom:6px"><button class="btn sm" data-a="fcopy">Copy format</button><button class="btn sm" data-a="fpaste" ${R.fmtClip?'':'disabled'}>Paste format</button><button class="btn sm" data-a="freset">Reset</button></div>`+
   sec.map(x=>`<details class="fsec"${R.open[x.s]?' open':''} data-s="${esc(x.s)}"><summary>${esc(x.s)}</summary><div class="fgrid">${x.it.map(([k,l,t,a])=>ctl(F(v,k),k,l,t,a,'vf')).join('')}</div></details>`).join('')+
   `<details class="fsec"${R.open.Position?' open':''} data-s="Position"><summary>Size and position</summary><div class="fgrid">${['x','y','w','h'].map(k=>`<label>${{x:'Left',y:'Top',w:'Width',h:'Height'}[k]}<input type="number" data-a="vpos" data-k="${k}" value="${Math.round(v[k])}"></label>`).join('')}
@@ -625,7 +656,7 @@ function panePage(P){const t=M.theme,sz=P.cw+'x'+P.ch,pre=CANVAS_PRESETS.some(([
    <label>Canvas size<select data-a="pgsize">${CANVAS_PRESETS.map(([k,l])=>`<option value="${k}"${k===pre?' selected':''}>${l}</option>`).join('')}</select></label>
    <label>Width<input type="number" data-a="pgdim" data-k="cw" value="${P.cw}" min="320" max="4000"></label><label>Height<input type="number" data-a="pgdim" data-k="ch" value="${P.ch}" min="240" max="8000"></label>
    ${ctl(P.fmt?.bg||'','bg','Page background','color',null,'pf')}${ctl(+(P.fmt?.bgAlpha||0),'bgAlpha','Transparency %','range',[0,100],'pf')}
-   <label class="tgl"><input type="checkbox" data-a="pghide" ${P.hidden?'checked':''}><span>Drill-through page (hidden from menu)</span></label></div>
+   <label class="tgl"><input type="checkbox" data-a="pghide" ${P.hidden?'checked':''}><span>Hidden page (drill-through, not in the tabs)</span></label><label class="tgl"><input type="checkbox" data-a="pgtip" ${P.tooltip?'checked':''}><span>Tooltip page (holds tooltip blocks)</span></label></div>
    <div class="row" style="margin-top:8px"><button class="btn sm" data-a="pgmove" data-d="-1">← Move page</button><button class="btn sm" data-a="pgmove" data-d="1">Move page →</button><button class="btn sm" data-a="pgdup">Duplicate page</button>${R.pageAsk?`<button class="btn sm warn" data-a="pgdel2">Confirm delete</button><button class="btn sm" data-a="pgdel0">Keep</button>`:`<button class="btn sm warn" data-a="pgdel">Delete page</button>`}</div></details>
   <details class="fsec"${R.open.Theme?' open':''} data-s="Theme"><summary>Report theme</summary><div class="fgrid">
    <label>Preset<select data-a="tpreset"><option value="">Choose…</option>${Object.keys(THEMES).map(n=>`<option${n===t.name?' selected':''}>${n}</option>`).join('')}</select></label>
@@ -646,17 +677,17 @@ function panePage(P){const t=M.theme,sz=P.cw+'x'+P.ch,pre=CANVAS_PRESETS.some(([
 'use strict';
 /* Gridline visuals: data shaping and SVG/HTML renderers for every visual type */
 let charts=[];
-const VTYPES=[['card','Card'],['multicard','Multi-row card'],['kpi','KPI'],['gauge','Gauge'],['bar','Bar'],['column','Column'],['line','Line'],['area','Area'],['combo','Line and column'],['pie','Pie / donut'],['treemap','Treemap'],['funnel','Funnel'],['waterfall','Waterfall'],['scatter','Scatter'],['table','Table'],['matrix','Matrix'],['slicer','Slicer'],['text','Text box'],['image','Image'],['shape','Shape']];
+const VTYPES=[['card','Card'],['multicard','Multi-row card'],['kpi','KPI'],['gauge','Gauge'],['bar','Bar'],['column','Column'],['line','Line'],['area','Area'],['combo','Line and column'],['pie','Pie / donut'],['treemap','Treemap'],['funnel','Funnel'],['waterfall','Waterfall'],['scatter','Scatter'],['table','Table'],['matrix','Matrix'],['slicer','Slicer'],['text','Text box'],['image','Image'],['shape','Shape'],['block','Tooltip block']];
 const ICON={card:'<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 14h4M7 10h10"/>',multicard:'<path d="M4 6h10M4 12h10M4 18h10M17 6h3M17 12h3M17 18h3"/>',kpi:'<path d="M3 17l5-5 4 3 7-8"/><path d="M15 7h4v4"/>',gauge:'<path d="M4 17a8 8 0 0 1 16 0"/><path d="M12 17l4-5"/>',
   bar:'<path d="M4 6h12M4 12h16M4 18h8"/>',column:'<path d="M6 20V10M12 20V4M18 20v-7"/>',line:'<path d="M3 17l5-6 4 3 8-9"/>',area:'<path d="M3 18l5-7 4 3 8-8v12H3z" fill="currentColor" fill-opacity=".25"/>',combo:'<path d="M6 20v-6M12 20v-9M18 20v-4"/><path d="M3 10l6-4 6 3 6-5"/>',
   pie:'<circle cx="12" cy="12" r="8"/><path d="M12 4v8h8"/>',treemap:'<rect x="3" y="4" width="18" height="16"/><path d="M12 4v16M12 12h9M3 14h9"/>',funnel:'<path d="M3 5h18M6 10h12M9 15h6M11 20h2"/>',waterfall:'<path d="M5 20V9M10 9V5M15 5v6M20 11v9"/>',scatter:'<circle cx="7" cy="16" r="1.5"/><circle cx="11" cy="10" r="1.5"/><circle cx="16" cy="13" r="1.5"/><circle cx="18" cy="6" r="1.5"/>',
-  table:'<rect x="3" y="5" width="18" height="14"/><path d="M3 10h18M3 15h18M10 5v14"/>',matrix:'<rect x="3" y="5" width="18" height="14"/><path d="M3 9h18M8 5v14M14 5v14M3 14h18"/>',slicer:'<path d="M4 5h16l-6 7v6l-4 2v-8z"/>',text:'<path d="M5 6h14M12 6v13"/>',image:'<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M3 17l5-5 4 4 3-3 6 5"/>',shape:'<rect x="4" y="5" width="9" height="9"/><circle cx="16" cy="15" r="5"/>'};
+  table:'<rect x="3" y="5" width="18" height="14"/><path d="M3 10h18M3 15h18M10 5v14"/>',matrix:'<rect x="3" y="5" width="18" height="14"/><path d="M3 9h18M8 5v14M14 5v14M3 14h18"/>',slicer:'<path d="M4 5h16l-6 7v6l-4 2v-8z"/>',text:'<path d="M5 6h14M12 6v13"/>',image:'<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M3 17l5-5 4 4 3-3 6 5"/>',shape:'<rect x="4" y="5" width="9" height="9"/><circle cx="16" cy="15" r="5"/>',block:'<rect x="3" y="4" width="18" height="13" rx="2" stroke-dasharray="3 2"/><path d="M8 17l-1 4 5-4"/>',tippage:'<rect x="3" y="3" width="18" height="14" rx="2"/><path d="M8 17l-1 4 5-4M7 8h10M7 12h6"/>'};
 const icon=t=>`<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[t]||''}</svg>`;
-const DEFSIZE={card:[240,120],multicard:[300,190],kpi:[300,180],gauge:[300,220],bar:[440,300],column:[480,300],line:[540,300],area:[540,300],combo:[580,320],pie:[360,300],treemap:[480,300],funnel:[380,300],waterfall:[540,300],scatter:[480,320],table:[620,380],matrix:[660,380],slicer:[300,110],text:[440,70],image:[260,180],shape:[260,140]};
+const DEFSIZE={card:[240,120],multicard:[300,190],kpi:[300,180],gauge:[300,220],bar:[440,300],column:[480,300],line:[540,300],area:[540,300],combo:[580,320],pie:[360,300],treemap:[480,300],funnel:[380,300],waterfall:[540,300],scatter:[480,320],table:[620,380],matrix:[660,380],slicer:[300,110],text:[440,70],image:[260,180],shape:[260,140],block:[460,320]};
 const note=t=>`<div class="note">${esc(t)}</div>`;
 function vtitle(v){if(v.title)return v.title;const f=fld(v.field),lg=fld(v.legend),ms=(v.measures||[]).filter(Boolean),by=f?' by '+f.col:'';
   switch(v.type){case'table':return'Table';case'matrix':return ms.join(', ')+by+(lg?' and '+lg.col:'');case'card':case'gauge':case'kpi':return v.measure||'';case'multicard':return ms.join(', ');
-    case'scatter':return(v.yMeasure||'Y')+' vs '+(v.xMeasure||'X')+by;case'slicer':return f?f.col:'Slicer';case'text':case'image':case'shape':return'';
+    case'scatter':return(v.yMeasure||'Y')+' vs '+(v.xMeasure||'X')+by;case'slicer':return f?f.col:'Slicer';case'text':case'image':case'shape':return'';case'block':return'Tooltip block';
     case'pie':case'treemap':case'funnel':case'waterfall':return(v.measure||'')+by;case'combo':return[...ms,...(v.lineMeasures||[])].join(' and ')+by;
     default:return ms.join(', ')+by+(lg?' and '+lg.col:'')}}
 
@@ -714,7 +745,8 @@ function xyChart(W,H,v,d,P,o){const ls=+F(v,'labelSize'),labels=F(v,'labels'),lw
   const nb=bars.length,inner=band*(1-gap),sub=stacked?inner:inner/Math.max(nb,1),pos=new Array(n).fill(0),neg=new Array(n).fill(0);
   bars.forEach((s,si)=>s.vals.forEach((x,i)=>{if(x==null||x===0)return;let a=0,b=x;if(stacked){if(x>=0){a=pos[i];pos[i]+=x}else{a=neg[i];neg[i]+=x}b=a+x}
     const off=cp(i)-inner/2+(stacked?0:si*sub),p0=vp(a,0),p1=vp(b,0),col=colOf(s,i),th=Math.max(.5,sub-(stacked||nb<2?0:1)),len=Math.max(.5,Math.abs(p1-p0));
-    const tip=`<title>${esc(cats[i])}${S.length>1?' · '+esc(s.name):''}: ${fv(v,x,s.m)}</title>`;
+    const tip=`<title>${esc(cats[i])}
+${esc(s.name)}: ${fv(v,x,s.m)}</title>`;
     g+=horiz?`<rect x="${Math.min(p0,p1).toFixed(1)}" y="${off.toFixed(1)}" width="${len.toFixed(1)}" height="${th.toFixed(1)}" fill="${col}" class="mk${dim(cats[i])}"${clickAttr(v,cats[i],o)}>${tip}</rect>`
       :`<rect x="${off.toFixed(1)}" y="${Math.min(p0,p1).toFixed(1)}" width="${th.toFixed(1)}" height="${len.toFixed(1)}" fill="${col}" class="mk${dim(cats[i])}"${clickAttr(v,cats[i],o)}>${tip}</rect>`;
     if(labels){const tx=fv(v,x,s.m);
@@ -728,7 +760,8 @@ function xyChart(W,H,v,d,P,o){const ls=+F(v,'labelSize'),labels=F(v,'labels'),lw
     for(const sg of segs){const top=pathD(sg.map(p=>[p[0],p[1]]),smooth);
       if(s.kind==='area')g+=`<path d="${top} L${sg.slice().reverse().map(p=>p[0].toFixed(1)+' '+p[2].toFixed(1)).join(' L')} Z" fill="${col}" fill-opacity="${stackArea?.7:.2}" stroke="none"/>`;
       g+=`<path d="${top}" class="ln" stroke="${col}" stroke-width="${lw}"/>`}
-    pts.forEach((p,i)=>{if(!p)return;if(markers)g+=`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${Math.max(2.5,lw+.6)}" fill="${col}" class="mk${dim(cats[i])}"${clickAttr(v,cats[i],o)}><title>${esc(cats[i])} · ${esc(s.name)}: ${fv(v,s.vals[i],s.m)}</title></circle>`;
+    pts.forEach((p,i)=>{if(!p)return;if(markers)g+=`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${Math.max(2.5,lw+.6)}" fill="${col}" class="mk${dim(cats[i])}"${clickAttr(v,cats[i],o)}><title>${esc(cats[i])}
+${esc(s.name)}: ${fv(v,s.vals[i],s.m)}</title></circle>`;
       if(labels)g+=`<text x="${p[0].toFixed(1)}" y="${(p[1]-7).toFixed(1)}" text-anchor="middle" class="dl" style="font-size:${ls}px">${esc(fv(v,s.vals[i],s.m))}</text>`});
     if(stackArea)s.vals.forEach((x,i)=>{base[i]+=x||0})});
   if(!bars.length&&!markers&&!o.print)cats.forEach((c,i)=>{g+=`<rect x="${(cp(i)-band/2).toFixed(1)}" y="${fr.pt}" width="${band.toFixed(1)}" height="${fr.ih}" fill="transparent"${clickAttr(v,c,o)}><title>${esc(c)}</title></rect>`});
@@ -738,7 +771,8 @@ function waterfallSVG(W,H,v,d,P,o){const s=d.series[0];let run=0;const segs=d.ca
   const ext=segs.flatMap(x=>[x.a,x.b]),sc=niceScale(Math.min(0,...ext),Math.max(0,...ext)),labels=F(v,'labels'),ls=+F(v,'labelSize'),maxLab=labels?Math.max(...segs.map(x=>fv(v,x.x,s.m).length)):0;
   const fr=frame(W,H,v,segs.map(x=>x.c),sc,sc,{labels,maxLab,mA:[s.m]}),{vp,cp,band}=fr,w=band*(1-+F(v,'gap')/100),sel=selOf(v,P,o);let g=fr.g;
   segs.forEach((x,i)=>{const y0=vp(x.a,0),y1=vp(x.b,0),col=x.total?mainColor(v):x.x>=0?M.theme.up:M.theme.down,dm=sel&&!x.total&&sel.value!==String(x.c)?' dim':'';
-    g+=`<rect x="${(cp(i)-w/2).toFixed(1)}" y="${Math.min(y0,y1).toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(.5,Math.abs(y1-y0)).toFixed(1)}" fill="${col}" class="mk${dm}"${x.total?'':clickAttr(v,x.c,o)}><title>${esc(x.c)}: ${fv(v,x.x,s.m)}</title></rect>`;
+    g+=`<rect x="${(cp(i)-w/2).toFixed(1)}" y="${Math.min(y0,y1).toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(.5,Math.abs(y1-y0)).toFixed(1)}" fill="${col}" class="mk${dm}"${x.total?'':clickAttr(v,x.c,o)}><title>${esc(x.c)}
+${esc(s.m)}: ${fv(v,x.x,s.m)}</title></rect>`;
     if(i<segs.length-1)g+=`<line x1="${(cp(i)+w/2).toFixed(1)}" x2="${(cp(i+1)-w/2).toFixed(1)}" y1="${y1.toFixed(1)}" y2="${y1.toFixed(1)}" class="gl" stroke-dasharray="3 3"/>`;
     if(labels)g+=`<text x="${cp(i).toFixed(1)}" y="${(Math.min(y0,y1)-4).toFixed(1)}" text-anchor="middle" class="dl" style="font-size:${ls}px">${esc(fv(v,x.x,s.m))}</text>`});
   return svgWrap(W,H,g,fr.fs)}
@@ -748,7 +782,9 @@ function arcPath(cx,cy,r,r0,a0,a1){if(a1-a0>=2*Math.PI-1e-6)a1=a0+2*Math.PI-1e-4
 function pieSVG(W,H,v,d,P,o){const s=d.series[0],items=d.cats.map((c,i)=>({c,x:Math.max(0,s.vals[i]||0),i})).filter(x=>x.x>0),tot=items.reduce((a,b)=>a+b.x,0)||1;
   const labels=F(v,'labels'),ls=+F(v,'labelSize'),r=Math.max(10,Math.min(W,H)/2-4),r0=r*+F(v,'hole')/100,cx=W/2,cy=H/2,sel=selOf(v,P,o),vary=F(v,'vary');let a=-Math.PI/2,g='';
   for(const it of items){const a1=a+it.x/tot*2*Math.PI,col=vary?pal(it.i):mainColor(v),dm=sel&&sel.value!==String(it.c)?' dim':'';
-    g+=`<path d="${arcPath(cx,cy,r,r0,a,a1)}" fill="${col}" stroke="var(--pie-sep,#fff)" stroke-width="1.5" class="mk${dm}"${clickAttr(v,it.c,o)}><title>${esc(it.c)}: ${fv(v,it.x,s.m)} (${(it.x/tot*100).toFixed(1)}%)</title></path>`;
+    g+=`<path d="${arcPath(cx,cy,r,r0,a,a1)}" fill="${col}" stroke="var(--pie-sep,#fff)" stroke-width="1.5" class="mk${dm}"${clickAttr(v,it.c,o)}><title>${esc(it.c)}
+${esc(s.m)}: ${fv(v,it.x,s.m)}
+Share: ${(it.x/tot*100).toFixed(1)}%</title></path>`;
     const fr=it.x/tot;if(labels&&fr>=.045){const m=(a+a1)/2,rr=r0?(r+r0)/2:r*.64;g+=`<text x="${(cx+rr*Math.cos(m)).toFixed(1)}" y="${(cy+rr*Math.sin(m)+ls*.35).toFixed(1)}" text-anchor="middle" class="dl in" style="font-size:${ls}px">${(fr*100).toFixed(0)}%</text>`}a=a1}
   if(r0>=r*.4){const vs=Math.min(+F(v,'valueSize')*.7,r0*.38);g+=`<text x="${cx}" y="${cy+vs*.35}" text-anchor="middle" class="dv" style="font-size:${vs.toFixed(0)}px">${esc(fv(v,tot,s.m))}</text>`}
   return svgWrap(W,H,g,11)}
@@ -758,13 +794,15 @@ function squarify(items,x,y,w,h){const total=items.reduce((a,b)=>a+b.v,0)||1,sc=
   while(rest.length){const len=Math.min(w,h),it=rest[0];if(!row.length||worst([...row,it],len)<=worst(row,len)){row.push(it);rest.shift()}else{lay(row);row=[]}}if(row.length)lay(row);return out}
 function treemapSVG(W,H,v,d,P,o){const s=d.series[0],items=d.cats.map((c,i)=>({c,v:Math.max(0,s.vals[i]||0),i})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v),labels=F(v,'labels'),ls=+F(v,'labelSize'),sel=selOf(v,P,o),vary=F(v,'vary');let g='';
   for(const r of squarify(items,0,0,W,H)){const col=vary?pal(r.i):mainColor(v),dm=sel&&sel.value!==String(r.c)?' dim':'';
-    g+=`<rect x="${(r.x+1).toFixed(1)}" y="${(r.y+1).toFixed(1)}" width="${Math.max(0,r.w-2).toFixed(1)}" height="${Math.max(0,r.h-2).toFixed(1)}" fill="${col}" rx="2" class="mk${dm}"${clickAttr(v,r.c,o)}><title>${esc(r.c)}: ${fv(v,r.v,s.m)}</title></rect>`;
+    g+=`<rect x="${(r.x+1).toFixed(1)}" y="${(r.y+1).toFixed(1)}" width="${Math.max(0,r.w-2).toFixed(1)}" height="${Math.max(0,r.h-2).toFixed(1)}" fill="${col}" rx="2" class="mk${dm}"${clickAttr(v,r.c,o)}><title>${esc(r.c)}
+${esc(s.m)}: ${fv(v,r.v,s.m)}</title></rect>`;
     if(labels&&r.w>46&&r.h>ls*2+8){const mx=Math.floor((r.w-10)/(ls*.6));g+=`<text x="${(r.x+7).toFixed(1)}" y="${(r.y+ls+6).toFixed(1)}" class="dl in" style="font-size:${ls}px;font-weight:600">${esc(String(r.c).length>mx?String(r.c).slice(0,mx-1)+'…':r.c)}</text><text x="${(r.x+7).toFixed(1)}" y="${(r.y+ls*2+9).toFixed(1)}" class="dl in" style="font-size:${ls}px">${esc(fv(v,r.v,s.m))}</text>`}}
   return svgWrap(W,H,g,11)}
 function funnelSVG(W,H,v,d,P,o){const s=d.series[0],items=d.cats.map((c,i)=>({c,x:Math.max(0,s.vals[i]||0),i})).filter(x=>x.x>0).sort((a,b)=>b.x-a.x);if(!items.length)return'';
   const fs=+F(v,'axisSize'),ls=+F(v,'labelSize'),lw=clamp(Math.max(...items.map(x=>String(x.c).length))*fs*.58+12,40,W*.35),iw=W-lw-8,rh=H/items.length,bh=rh*(1-+F(v,'gap')/100),mx=items[0].x,sel=selOf(v,P,o),vary=F(v,'vary');let g='';
   items.forEach((it,i)=>{const w=Math.max(2,it.x/mx*iw),x=lw+(iw-w)/2,y=i*rh+(rh-bh)/2,col=vary?pal(it.i):mainColor(v),dm=sel&&sel.value!==String(it.c)?' dim':'';
-    g+=T(lw-8,y+bh/2+fs*.35,String(it.c),'end')+`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${bh.toFixed(1)}" fill="${col}" rx="2" class="mk${dm}"${clickAttr(v,it.c,o)}><title>${esc(it.c)}: ${fv(v,it.x,s.m)}</title></rect>`;
+    g+=T(lw-8,y+bh/2+fs*.35,String(it.c),'end')+`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${bh.toFixed(1)}" fill="${col}" rx="2" class="mk${dm}"${clickAttr(v,it.c,o)}><title>${esc(it.c)}
+${esc(s.m)}: ${fv(v,it.x,s.m)}</title></rect>`;
     if(F(v,'labels')&&bh>ls+2){const t=fv(v,it.x,s.m)+(i?` · ${(it.x/mx*100).toFixed(0)}%`:''),inside=w>t.length*ls*.6+10;g+=`<text x="${(inside?lw+iw/2:x+w+6).toFixed(1)}" y="${(y+bh/2+ls*.35).toFixed(1)}" text-anchor="${inside?'middle':'start'}" class="dl${inside?' in':''}" style="font-size:${ls}px">${esc(t)}</text>`}});
   return svgWrap(W,H,g,fs)}
 function scatterData(v,ctx){const f=fld(v.field);if(!f||!v.xMeasure||!v.yMeasure)return{err:'Add a details field, an X measure and a Y measure (Build tab)'};try{colCheck(f.table,f.col)}catch(e){return errOf(e,v.field)}
@@ -779,7 +817,9 @@ function scatterSVG(W,H,v,d,P,o){const fs=+F(v,'axisSize'),cw=fs*.58,xs=d.pts.ma
   for(const t of sx.ticks){if(grid)g+=`<line y1="${pt}" y2="${pt+ih}" x1="${X(t).toFixed(1)}" x2="${X(t).toFixed(1)}" class="gl"/>`;if(showX)g+=T(X(t),pt+ih+fs+4,fx(t),'middle')}
   if(showX)g+=T(pl+iw,H-3,v.xMeasure,'end','ax at');if(showY)g+=T(pl,fs,v.yMeasure,'start','ax at');
   d.pts.forEach((p,i)=>{const r=v.sizeMeasure?4+16*Math.sqrt(Math.abs(p.z||0)/zm):5.5,col=vary?pal(i):mainColor(v),dm=sel&&sel.value!==String(p.c)?' dim':'';
-    g+=`<circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="${r.toFixed(1)}" fill="${col}" fill-opacity=".75" stroke="${col}" class="mk${dm}"${clickAttr(v,p.c,o)}><title>${esc(p.c)}: ${esc(v.xMeasure)} ${fx(p.x)}, ${esc(v.yMeasure)} ${fy(p.y)}</title></circle>`;
+    g+=`<circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="${r.toFixed(1)}" fill="${col}" fill-opacity=".75" stroke="${col}" class="mk${dm}"${clickAttr(v,p.c,o)}><title>${esc(p.c)}
+${esc(v.xMeasure)}: ${fx(p.x)}
+${esc(v.yMeasure)}: ${fy(p.y)}${v.sizeMeasure&&p.z!=null?'\n'+esc(v.sizeMeasure)+': '+fv(v,p.z,v.sizeMeasure):''}</title></circle>`;
     if(labels)g+=`<text x="${(X(p.x)+r+3).toFixed(1)}" y="${(Y(p.y)+ls*.35).toFixed(1)}" class="dl" style="font-size:${ls}px">${esc(p.c)}</text>`});
   return svgWrap(W,H,g,fs)}
 function gaugeSVG(W,H,v,d){const vs=+F(v,'valueSize'),r=Math.max(20,Math.min(W/2-10,H-vs*.4-26)),cx=W/2,cy=Math.min(H-20,r+12+(H-r-32)/2),th=r*+F(v,'gaugeWidth')/100,f=clamp((d.v||0)/(d.max||1),0,1);
@@ -833,7 +873,7 @@ function colStats(ms,rowsVals){const st={};ms.forEach((m,i)=>{const xs=rowsVals.
 function tStyle(v){const hb=F(v,'headerBg'),hc=F(v,'headerColor');return{th:`${hb?'background:'+hb+';':''}${hc?'color:'+hc+';':''}`,cls:`gt${F(v,'gridLines')?'':' nolines'}${F(v,'compact')?' compact':''}`,band:i=>F(v,'band')&&i%2?`background:${F(v,'bandColor')||'color-mix(in srgb,var(--ink) 5%,transparent)'};`:''}}
 function tableHTML(v,d,a=0,b=d.rows?.length,o={}){if(d.err)return errBox(d.err);const ts=tStyle(v),st=colStats(d.ms,d.rows.map(r=>r.vals));
   const head=`<tr>${d.cols.map(c=>`<th style="${ts.th}">${esc(c.col)}</th>`).join('')}${d.ms.map(m=>`<th class="n" style="${ts.th}">${esc(m)}</th>`).join('')}</tr>`;
-  const body=d.rows.slice(a,b).map((r,ri)=>`<tr style="${ts.band(a+ri)}">${r.k.map((x,i)=>`<td>${i===0&&v.drill&&page(v.drill)&&!o.print?`<button class="drill" data-a="drill" data-to="${esc(v.drill)}" data-field="${esc(d.cols[0].table+'['+d.cols[0].col+']')}" data-v="${esc(x)}">${esc(x)}</button>`:esc(x)}</td>`).join('')}${r.vals.map((x,i)=>{const[bg,ic]=cfStyle(v,d.ms[i],x,st);return`<td class="n" style="${bg}">${ic}${fv(v,x,d.ms[i],'long')}</td>`}).join('')}</tr>`).join('');
+  const body=d.rows.slice(a,b).map((r,ri)=>`<tr style="${ts.band(a+ri)}"${o.print?'':` data-vis="${esc(v.id)}" data-v="${esc(r.k[0])}"`}>${r.k.map((x,i)=>`<td>${i===0&&v.drill&&page(v.drill)&&!o.print?`<button class="drill" data-a="drill" data-to="${esc(v.drill)}" data-field="${esc(d.cols[0].table+'['+d.cols[0].col+']')}" data-v="${esc(x)}">${esc(x)}</button>`:esc(x)}</td>`).join('')}${r.vals.map((x,i)=>{const[bg,ic]=cfStyle(v,d.ms[i],x,st);return`<td class="n" style="${bg}">${ic}${fv(v,x,d.ms[i],'long')}</td>`}).join('')}</tr>`).join('');
   const tot=b>=d.rows.length&&d.ms.length&&F(v,'totals')?`<tr class="tot"><td colspan="${d.cols.length}">Total</td>${d.tot.map((x,i)=>`<td class="n">${fv(v,x,d.ms[i],'long')}</td>`).join('')}</tr>`:'';
   return`${!o.print&&d.notes.length?`<div class="noacc">${LOCK}<span>${esc(d.notes.join('. '))}</span></div>`:''}<div class="${o.print?'':'tscroll'}"><table class="${ts.cls}"><thead>${head}</thead><tbody>${body}${tot}</tbody></table></div>`}
 function matrixData(v,ctx){const rf=fld(v.field),cf=fld(v.legend);let ms=(v.measures||[]).filter(Boolean);if(!rf||!ms.length)return{err:'Add rows and at least one value (Build tab)'};
@@ -879,7 +919,8 @@ function visBody(v,P,ctx,o={}){const fig=(draw,extra='')=>{const id='ch'+charts.
     case'slicer':return slicerHTML(v,P);
     case'text':return textHTML(v,ctx);
     case'image':return imageHTML(v);
-    case'shape':return shapeHTML(v)}
+    case'shape':return shapeHTML(v);
+    case'block':return`<div class="blk"><span>${esc(v.title||'Tooltip block')}</span><small>Put visuals inside this frame. They show as the tooltip.</small></div>`}
   return note('Unknown visual type')}
 
 </script>
@@ -948,22 +989,26 @@ function migrateLayout(P){P.cw=P.cw||1280;P.ch=P.ch||720;P.fmt=P.fmt||{};if(P.vi
   P.ch=Math.max(P.ch,y+rowH+pad)}
 const maxZ=P=>Math.max(0,...P.visuals.map(v=>v.z||0));
 const byZ=(a,b)=>(a.z||0)-(b.z||0);
-function visSection(v,P,mode,print,hh){const ctx=pageCtx(P,v.id);let body;try{body=visBody(v,P,ctx,{print})}catch(e){console.error(e);body=errBox(e.message)}
+function visSection(v,P,mode,print,hh,geo){const ctx=pageCtx(P,v.id),g=geo||v;let body;try{body=visBody(v,P,ctx,{print})}catch(e){console.error(e);body=errBox(e.message)}
   const sel=!print&&R.edit&&R.editVis===v.id&&mode==='canvas';
-  const pos=mode==='canvas'?`position:absolute;left:${v.x}px;top:${v.y}px;width:${v.w}px;height:${v.h}px;z-index:${(v.z||0)+1};`:mode==='flow'?`--pw:${v.pw||4};height:${clamp(v.h,56,480)}px;`:`height:${hh}px;`;
-  const tools=mode==='canvas'&&R.edit&&!print?`<div class="grab" title="Drag to move; click to format"></div>`:'';
+  const pos=mode==='canvas'?`position:absolute;left:${Math.round(g.x)}px;top:${Math.round(g.y)}px;width:${Math.round(g.w)}px;height:${Math.round(g.h)}px;z-index:${(v.z||0)+1000};`:mode==='flow'?`--pw:${v.pw||4};height:${clamp(v.h,56,480)}px;`:`height:${hh}px;`;
+  const tools=mode==='canvas'&&R.edit&&!print?`<div class="grab" title="Drag to move; click to format"></div>`:!R.edit&&!print&&!['slicer','shape','block'].includes(v.type)?`<button class="vmb" data-a="vmenu" data-id="${esc(v.id)}" aria-label="More options" title="Export or copy">⋯</button>`:'';
   return`<section class="vis t-${v.type}${sel?' sel':''}" data-id="${esc(v.id)}" style="${pos}${visStyle(v)}">${titleHTML(v)}<div class="vbody">${body}</div>${tools}</section>`}
-function renderCanvas(P){migrateLayout(P);
+function spreadDims(P){if(R.edit||R.zoom!=='spread'||R.mode!=='web')return null;const wk=$('#work');if(!wk||!wk.clientWidth)return null;const cs=getComputedStyle(wk),bars=(A.author||R.pub?0:1)+(P.hidden&&R.drill?1:0)+(R.sel[P.id]?1:0)+(R.navEdit?3:0)+(R.ask?2:0);
+  const W=Math.floor(wk.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight)),H=Math.floor(wk.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom)-bars*46),kx=W/P.cw,ky=P.ch>P.cw*.9?kx:Math.max(H/P.ch,kx*.6);
+  R.lastSpread=[wk.clientWidth,wk.clientHeight];return{kx,ky,W,H:Math.floor(P.ch*ky)}}
+function renderCanvas(P){migrateLayout(P);const sp=spreadDims(P);
+  if(sp)return`<div class="cwrap" id="cwrap" data-w="${sp.W}" data-h="${sp.H}"><div class="csize" id="csize" style="width:${sp.W}px;height:${sp.H}px"><div class="canvas spread" id="canvas" data-spread="1" data-k="1" style="width:${sp.W}px;height:${sp.H}px;${canvasVars(P)}">${[...P.visuals].filter(v=>v.type!=='block').sort(byZ).map(v=>visSection(v,P,'canvas',false,0,{x:v.x*sp.kx,y:v.y*sp.ky,w:v.w*sp.kx,h:v.h*sp.ky})).join('')}</div></div></div>`;
   return`<div class="cwrap" id="cwrap" data-w="${P.cw}" data-h="${P.ch}"><div class="csize" id="csize"><div class="canvas${R.edit?' editing':''}" id="canvas" style="width:${P.cw}px;height:${P.ch}px;${canvasVars(P)}">${R.edit&&R.snap?`<div class="gridov" style="background-size:${R.grid*2}px ${R.grid*2}px"></div>`:''}${[...P.visuals].sort(byZ).map(v=>visSection(v,P,'canvas')).join('')}${selBox(P)}${R.edit&&!P.visuals.length?`<div class="empty">Click a visual type in the pane on the right to add it, then drag it into place.</div>`:''}</div></div></div>`}
 function selBox(P){const v=R.edit&&P.visuals.find(x=>x.id===R.editVis);if(!v)return'';return`<div class="selbox" id="selbox" style="left:${v.x}px;top:${v.y}px;width:${v.w}px;height:${v.h}px">${['n','s','e','w','ne','nw','se','sw'].map(h=>`<div class="hd h-${h}" data-h="${h}"></div>`).join('')}<div class="vsize">${Math.round(v.w)} × ${Math.round(v.h)}</div></div>`}
 function renderFlow(P){migrateLayout(P);const vs=[...P.visuals].filter(v=>v.type!=='shape').sort((a,b)=>a.y-b.y||a.x-b.x);
   return`<div class="flow" style="${canvasVars(P)}">${vs.map(v=>visSection(v,P,'flow')).join('')||'<div class="banner">This page is empty.</div>'}</div>`}
-function scaleCanvas(){const w=$('#cwrap');if(!w)return;const W=+w.dataset.w,H=+w.dataset.h,avail=w.clientWidth||W;
-  const wk=$('#work'),availH=(wk?wk.clientHeight-50:H),k=R.zoom==='fit'?clamp(avail/W,.15,1.6):R.zoom==='page'?clamp(Math.min(avail/W,availH/H),.15,1.6):+R.zoom,c=$('#canvas'),s=$('#csize');
+function scaleCanvas(){const w=$('#cwrap');if(!w||$('#canvas')?.dataset.spread)return;const W=+w.dataset.w,H=+w.dataset.h,avail=w.clientWidth||W;
+  const wk=$('#work'),availH=(wk?wk.clientHeight-50:H),k=R.zoom==='fit'?clamp(avail/W,.15,1.6):R.zoom==='page'||R.zoom==='spread'?clamp(Math.min(avail/W,availH/H),.15,1.6):+R.zoom,c=$('#canvas'),s=$('#csize');
   c.style.transform=`scale(${k})`;c.dataset.k=k;c.style.setProperty('--ik',(1/k).toFixed(4));s.style.width=W*k+'px';s.style.height=H*k+'px'}
 function freeSpot(P,w,h){for(let y=16;y+h<=P.ch-8;y+=16)for(let x=16;x+w<=P.cw-8;x+=16)if(!P.visuals.some(o=>x<o.x+o.w+8&&x+w+8>o.x&&y<o.y+o.h+8&&y+h+8>o.y))return[x,y];
   const y=Math.max(16,...P.visuals.map(o=>o.y+o.h+16));P.ch=Math.max(P.ch,y+h+16);return[16,y]}
-function addVisual(P,type){const[w,h]=DEFSIZE[type]||[400,300],[x,y]=freeSpot(P,Math.min(w,P.cw-32),h);const v={id:uid('v'),type,x,y,w:Math.min(w,P.cw-32),h,pw:['card','kpi','gauge'].includes(type)?2:4,z:maxZ(P)+1,fmt:{}};normVis(v);P.visuals.push(v);return v}
+function addVisual(P,type){const[w,h]=DEFSIZE[type]||[400,300],[x,y]=freeSpot(P,Math.min(w,P.cw-32),h);const v={id:uid('v'),type,x,y,w:Math.min(w,P.cw-32),h,pw:['card','kpi','gauge'].includes(type)?2:4,z:type==='block'?Math.min(0,...P.visuals.map(o=>o.z||0))-1:maxZ(P)+1,fmt:{}};if(type==='block')v.title='Block '+(P.visuals.filter(o=>o.type==='block').length+1);normVis(v);P.visuals.push(v);return v}
 function cloneVisual(P,src,dx=16,dy=16){const v=JSON.parse(JSON.stringify(src));v.id=uid('v');v.x=clamp(v.x+dx,0,Math.max(0,P.cw-v.w));v.y=clamp(v.y+dy,0,Math.max(0,P.ch-v.h));v.z=maxZ(P)+1;P.visuals.push(v);return v}
 
 /* ---------- drag, resize, snapping ---------- */
@@ -987,15 +1032,18 @@ document.addEventListener('pointerdown',e=>{if(!R.edit||R.view!=='report'||R.mod
   const P=page(R.page),hd=e.target.closest('.hd');let v,el;
   if(hd){v=P.visuals.find(x=>x.id===R.editVis);if(!v)return;el=[...cv.querySelectorAll('.vis')].find(x=>x.dataset.id===v.id)}
   else{el=e.target.closest('.vis');if(!el){if(R.editVis){R.editVis=null;render(true)}return}if(!e.target.closest('.grab'))return;v=P.visuals.find(x=>x.id===el.dataset.id);if(!v)return}
-  e.preventDefault();drag={v,el,cv,k:+cv.dataset.k||1,dir:hd?hd.dataset.h:'move',sx:e.clientX,sy:e.clientY,o:{x:v.x,y:v.y,w:v.w,h:v.h},moved:false,pid:e.pointerId,was:R.editVis===v.id};
+  e.preventDefault();drag={v,el,cv,k:+cv.dataset.k||1,dir:hd?hd.dataset.h:'move',sx:e.clientX,sy:e.clientY,o:{x:v.x,y:v.y,w:v.w,h:v.h},moved:false,pid:e.pointerId,was:R.editVis===v.id,kids:[]};
+  if(v.type==='block'&&!hd)drag.kids=inBlock(P,v).map(x=>({v:x,ox:x.x,oy:x.y,el:[...cv.querySelectorAll('.vis')].find(z=>z.dataset.id===x.id)}));
   if(R.editVis!==v.id){R.editVis=v.id;cv.querySelectorAll('.vis.sel').forEach(x=>x.classList.remove('sel'));el.classList.add('sel');$('#selbox')?.remove()}
   try{cv.setPointerCapture(e.pointerId)}catch(_){}});
 document.addEventListener('pointermove',e=>{if(!drag)return;const dx=(e.clientX-drag.sx)/drag.k,dy=(e.clientY-drag.sy)/drag.k;
   if(!drag.moved){if(Math.hypot(dx,dy)*drag.k<3)return;drag.moved=true;pushUndo();drag.el.classList.add('dragging')}
   const b=computeBox(drag,dx,dy,e.altKey);drag.cur=b;const st={left:b.x+'px',top:b.y+'px',width:b.w+'px',height:b.h+'px'};Object.assign(drag.el.style,st);const sb=$('#selbox');if(sb)Object.assign(sb.style,st);
+  for(const k of drag.kids){k.el&&Object.assign(k.el.style,{left:(k.ox+b.x-drag.o.x)+'px',top:(k.oy+b.y-drag.o.y)+'px'})}
   const sz=sb&&sb.querySelector('.vsize');if(sz)sz.textContent=`${b.w} × ${b.h}`;showGuides(drag.cv,b.guides)});
 function endDrag(){if(!drag)return;const d=drag;drag=null;try{d.cv.releasePointerCapture(d.pid)}catch(_){}showGuides(d.cv,[]);
-  if(d.moved&&d.cur){const{x,y,w,h}=d.cur;Object.assign(d.v,{x,y,w,h});dirty()}render(true)}
+  if(d.moved&&d.cur){const{x,y,w,h}=d.cur;for(const k of d.kids){k.v.x=k.ox+x-d.o.x;k.v.y=k.oy+y-d.o.y}Object.assign(d.v,{x,y,w,h});dirty()}render(true)}
+const inBlock=(P,B)=>P.visuals.filter(x=>x.type!=='block'&&x.x+x.w/2>=B.x&&x.x+x.w/2<=B.x+B.w&&x.y+x.h/2>=B.y&&x.y+x.h/2<=B.y+B.h);
 document.addEventListener('pointerup',endDrag);document.addEventListener('pointercancel',endDrag);
 
 </script>
@@ -1071,13 +1119,110 @@ document.addEventListener('pointerup',e=>{if(!mdrag)return;const d=mdrag;mdrag=n
 </script>
 <script>
 'use strict';
+/* just_bi web view: tooltips, per-visual menu (copy image/data, PDF, CSV), quick PDF of a page or the whole document, published web page export */
+const SHELL_HTML=document.getElementById('app')?.outerHTML||'';
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+/* ---------- tooltips ---------- */
+let tipKey=null;
+function hideTip(){const t=$('#tip');if(t&&!t.hidden){t.hidden=true;t.innerHTML=''}tipKey=null}
+const tipField=v=>v.type==='table'?(v.cols||[])[0]:v.field;
+function tooltipPage(create){let P=M.pages.find(p=>p.tooltip);if(!P&&create){P=newPage('Tooltips');P.hidden=true;P.tooltip=true;P.ch=900;M.pages.push(P);S.roles.forEach(r=>r.pages.add(P.id))}return P}
+function tooltipBlocks(){return M.pages.filter(p=>p.tooltip).flatMap(p=>p.visuals.filter(x=>x.type==='block').map(b=>({key:p.id+':'+b.id,P:p,B:b})))}
+function blockFor(v){if(!v.tooltip||v.tooltip==='none')return null;const[pid,bid]=String(v.tooltip).split(':'),TP=page(pid),B=TP?.visuals.find(x=>x.id===bid&&x.type==='block');return B?{TP,B}:null}
+function blockTipHTML(v,P,cat){const bl=blockFor(v);if(!bl)return null;const{TP,B}=bl,f=fld(tipField(v));let ctx=pageCtx(P,v.id);if(cat!=null&&f)ctx=[...ctx,flt(f,[cat])];
+  const kids=inBlock(TP,B).filter(x=>x.type!=='slicer').sort(byZ),ox=kids.length?Math.min(...kids.map(x=>x.x))-8:B.x,oy=kids.length?Math.min(...kids.map(x=>x.y))-8:B.y,bw=kids.length?Math.max(...kids.map(x=>x.x+x.w))+8-ox:B.w,bh=kids.length?Math.max(...kids.map(x=>x.y+x.h))+8-oy:B.h,k=Math.min(1,560/bw,420/bh);
+  const body=kids.map(x=>{let b;try{b=visBody(x,TP,ctx,{print:true})}catch(e){b=errBox(e.message)}return`<section class="vis t-${x.type}" style="position:absolute;left:${x.x-ox}px;top:${x.y-oy}px;width:${x.w}px;height:${x.h}px;${visStyle(x)}">${titleHTML(x)}<div class="vbody">${b}</div></section>`}).join('');
+  return`${cat!=null&&f?`<div class="tiph"><span>${esc(f.col)}</span><b>${esc(cat)}</b></div>`:''}<div class="tipsz" style="width:${Math.round(bw*k)}px;height:${Math.round(bh*k)}px"><div class="tipb" style="width:${bw}px;height:${bh}px;transform:scale(${k});${canvasVars(TP)}">${body||'<div class="note" style="padding:12px">This tooltip block is empty: put visuals inside it on the Tooltips page.</div>'}</div></div>`}
+function placeTip(x,y){const t=$('#tip'),r=t.getBoundingClientRect();let L=x+16,T=y+18;if(L+r.width>innerWidth-8)L=Math.max(8,x-r.width-16);if(T+r.height>innerHeight-8)T=Math.max(8,y-r.height-12);t.style.left=L+'px';t.style.top=T+'px'}
+document.addEventListener('pointermove',e=>{
+  if(R.view!=='report'||R.edit||R.mode!=='web'||drag||R.vmenu||R.dd||e.pointerType==='touch'){if(tipKey)hideTip();return}
+  const visEl=e.target.closest?.('.vis[data-id]');if(!visEl||e.target.closest('.vmb,.ddb,.chip,input,select')){if(tipKey)hideTip();return}
+  const P=page(R.page),v=P?.visuals.find(x=>x.id===visEl.dataset.id);if(!v||v.tooltip==='none'){if(tipKey)hideTip();return}
+  const mk=e.target.closest('[data-tip],[data-v][data-vis]'),cat=mk?.dataset.v,hasBlock=!!blockFor(v),cardish=['card','multicard','kpi','gauge','text','image'].includes(v.type);
+  let key=null,build=null;
+  if(hasBlock&&(cat!=null||cardish)){key=v.id+'|b|'+(cat??'');build=()=>blockTipHTML(v,P,cat??null)}
+  else if(mk?.dataset.tip){const L=mk.dataset.tip.split('\n');key=v.id+'|t|'+mk.dataset.tip;build=()=>`<div class="tipt"><b>${esc(L[0])}</b>${L.slice(1).map(l=>{const i=l.lastIndexOf(': ');return i>0?`<div class="tr"><span>${esc(l.slice(0,i))}</span><span>${esc(l.slice(i+2))}</span></div>`:`<div>${esc(l)}</div>`}).join('')}</div>`}
+  if(!key){if(tipKey)hideTip();return}
+  if(key!==tipKey){tipKey=key;let h=null;try{h=build()}catch(err){console.error(err)}if(!h){hideTip();return}const t=$('#tip');t.className='tip'+(hasBlock?' blocktip':'');t.innerHTML=h;t.hidden=false;drawCharts()}
+  placeTip(e.clientX,e.clientY)},{passive:true});
+document.addEventListener('pointerleave',hideTip);window.addEventListener('blur',hideTip);
+
+/* ---------- visual menu ---------- */
+function vmenuHTML(P){const v=P.visuals.find(x=>x.id===R.vmenu?.id);if(!v)return'';const dataOK=!['text','image','shape','block','slicer'].includes(v.type);
+  const it=(a,l,ic)=>`<button data-a="vact" data-act="${a}" data-id="${esc(v.id)}">${ci(ic)}<span>${l}</span></button>`;
+  return`<div class="vpop" role="menu" style="left:${R.vmenu.x}px;top:${R.vmenu.y}px">${it('img','Copy as image','image')}${dataOK?it('data','Copy data (paste into Excel)','copy'):''}${it('pdf','Export as PDF','pdf')}${dataOK?it('csv','Export data as CSV','import'):''}</div>`}
+function visualRows(v,P){const ctx=pageCtx(P,v.id),num=x=>x==null?'':typeof x==='number'?+x.toFixed(6):x;
+  switch(v.type){
+    case'table':{const d=tableData(v,ctx);return d.err?null:[[...d.cols.map(c=>c.col),...d.ms],...d.rows.map(r=>[...r.k,...r.vals.map(num)])]}
+    case'matrix':{const d=matrixData(v,ctx);return d.err?null:[[d.rf.col,...d.cvals.flatMap(c=>d.ms.map(m=>c==null?m:c+' '+m))],...d.rows.map(r=>[r.r,...r.cells.flat().map(num)])]}
+    case'scatter':{const d=scatterData(v,ctx);if(d.err)return null;const sz=!!v.sizeMeasure;return[[fld(v.field).col,v.xMeasure,v.yMeasure,...(sz?[v.sizeMeasure]:[])],...d.pts.map(p=>[p.c,num(p.x),num(p.y),...(sz?[num(p.z)]:[])])]}
+    case'card':case'gauge':case'kpi':return[[v.measure],[num(mv(v.measure,ctx).v)]];
+    case'multicard':{const ms=v.measures||[];return[ms,ms.map(m=>num(mv(m,ctx).v))]}}
+  const d=v.type==='combo'?seriesData(v,ctx,{lines:v.lineMeasures||[],secondary:!!v.secondary,noLegend:true}):['pie','treemap','funnel','waterfall'].includes(v.type)?seriesData(v,ctx,{measures:[v.measure],noLegend:true}):seriesData(v,ctx);
+  return d.err?null:[[d.f.col,...d.series.map(s=>s.name)],...d.cats.map((c,i)=>[c,...d.series.map(s=>num(s.vals[i]))])]}
+async function copyText(text){try{await navigator.clipboard.writeText(text);return true}catch(e){const ta=document.createElement('textarea');ta.value=text;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();let ok=false;try{ok=document.execCommand('copy')}catch(_){}ta.remove();return ok}}
+function inlineStyles(src,dst){const cs=getComputedStyle(src);let s='';for(let i=0;i<cs.length;i++){const p=cs[i];s+=p+':'+cs.getPropertyValue(p)+';'}dst.setAttribute('style',s);for(let i=0;i<src.children.length;i++)if(dst.children[i])inlineStyles(src.children[i],dst.children[i])}
+async function elementToPNG(el,scale=2){const w=el.offsetWidth,h=el.offsetHeight,cl=el.cloneNode(true);inlineStyles(el,cl);for(const p of['right','bottom','inset-block-start','inset-block-end','inset-inline-start','inset-inline-end'])cl.style.removeProperty(p);Object.assign(cl.style,{position:'relative',left:'0',top:'0',margin:'0',transform:'none'});cl.querySelectorAll('.vmb,.grab,.hd').forEach(x=>x.remove());
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><foreignObject x="0" y="0" width="100%" height="100%">${new XMLSerializer().serializeToString(cl)}</foreignObject></svg>`,img=new Image();
+  img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);await img.decode();const c=document.createElement('canvas');c.width=Math.ceil(w*scale);c.height=Math.ceil(h*scale);const g=c.getContext('2d');
+  g.fillStyle=getComputedStyle(el.closest('.canvas')||document.body).backgroundColor||'#fff';g.fillRect(0,0,c.width,c.height);g.scale(scale,scale);g.drawImage(img,0,0);
+  return new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(Error('Could not make the image')),'image/png'))}
+async function copyVisualImage(v){const el=[...document.querySelectorAll('#canvas .vis,.flow .vis')].find(x=>x.dataset.id===v.id);if(!el)return;hideTip();
+  document.body.classList.add('capturing');await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+  try{if(NATIVE?.copyImage){const r=el.getBoundingClientRect();toast(await NATIVE.copyImage({x:r.left,y:r.top,width:r.width,height:r.height})?'Copied the visual as an image. Paste it into an email, Word or PowerPoint.':'Could not copy the image')}
+    else{const blob=await elementToPNG(el);try{await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);toast('Copied the visual as an image. Paste it into an email, Word or PowerPoint.')}
+      catch(e){if(framed)toast('This preview blocks the clipboard. Use the desktop app or just_bi.html.');else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=safeName(vtitle(v)||v.type)+'.png';a.click();toast('The clipboard was blocked, so the image was saved as a PNG')}}}}
+  catch(e){console.error(e);toast('Could not copy the image: '+e.message)}finally{document.body.classList.remove('capturing')}}
+async function visualAction(act,v){const P=page(R.page);R.vmenu=null;render(true);
+  if(act==='img')return copyVisualImage(v);
+  if(act==='pdf')return quickPDF('visual',v.id);
+  const rows=visualRows(v,P);if(!rows){toast('This visual has no data to copy');return}
+  if(act==='data'){const ok=await copyText(rows.map(r=>r.map(x=>String(x??'').replace(/[\t\n\r]/g,' ')).join('\t')).join('\n'));toast(ok?`Copied ${rows.length-1} rows. Paste them into Excel.`:'The clipboard is blocked here');return}
+  if(act==='csv'){const q=x=>{const s=x==null?'':String(x);return/[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};if(await saveFile(safeName(vtitle(v)||v.type)+'.csv','﻿'+rows.map(l=>l.map(q).join(',')).join('\r\n'),'csv'))toast('Exported '+(rows.length-1)+' rows')}}
+
+/* ---------- quick PDF: this page, every page, or one visual ---------- */
+async function quickPDF(scope,vid){if(framed&&!NATIVE){toast('Saving PDFs works in the desktop app or just_bi.html, not in this preview.');return}R.vmenu=null;hideTip();
+  const P=currentPage();if(!P)return;const v=vid&&P.visuals.find(x=>x.id===vid),pages=scope==='doc'?navPages().filter(p=>!p.hidden):[P];
+  const tall=scope==='visual'?v.h>v.w*1.1:pages.every(p=>p.ch>p.cw*1.1),saved={mode:R.mode,printLayout:R.printLayout,printScope:R.printScope,orient:R.orient,edit:R.edit,editVis:R.editVis,printVis:R.printVis};
+  Object.assign(R,{mode:'print',printLayout:'canvas',printScope:scope==='doc'?'all':'one',orient:tall?'portrait':'landscape',edit:false,editVis:null,printVis:scope==='visual'?vid:null});
+  document.body.classList.add('quickprint');render();await sleep(650);
+  const name=safeName(M.name)+(scope==='page'?'-'+safeName(P.name):scope==='visual'?'-'+safeName(vtitle(v)||v.type):'');
+  try{if(NATIVE){const p=await NATIVE.exportPDF({paper:R.paper,landscape:!tall,name});if(p)setStatus('PDF saved to '+p)}else window.print()}
+  finally{Object.assign(R,saved);document.body.classList.remove('quickprint');render(true)}}
+
+/* ---------- export a published web page ---------- */
+async function readAsset(rel){if(NATIVE?.readAppFile){try{return await NATIVE.readAppFile(rel)}catch(e){return null}}try{const r=await fetch(rel);if(r.ok)return await r.text()}catch(e){}return null}
+async function appSource(){const css=[],js=[];
+  for(const el of document.querySelectorAll('head style,head link[rel=stylesheet]')){if(el.id==='pagesize')continue;if(el.tagName==='STYLE'){css.push(el.textContent);continue}const h=el.getAttribute('href');if(/^https?:/.test(h))continue;const t=await readAsset(h);if(t==null)return null;css.push(t)}
+  for(const el of document.querySelectorAll('script')){if(el.type==='application/json'||el.hasAttribute('data-boot'))continue;if(el.src){const t=await readAsset(el.getAttribute('src'));if(t==null)return null;js.push(t)}else js.push(el.textContent)}
+  return{css,js}}
+function projectFor(u){const o=JSON.parse(toJSON());o.published={viewer:u,at:new Date().toISOString()};if(u==='author')return o;
+  const a=accessFor(u),sc=fld(S.col),tbl=n=>o.model.tables.find(t=>t.name===n);
+  if(a.rows&&sc&&tbl(sc.table)){const T=tbl(sc.table);T.rows=T.rows.filter(r=>a.rows.has(String(r[sc.col])));
+    for(const rel of M.rels.filter(r=>r.to.table===sc.table)){const keys=new Set(T.rows.map(r=>keyOf(r,rel.to.cols))),F=tbl(rel.from.table);if(F)F.rows=F.rows.filter(r=>keys.has(keyOf(r,rel.from.cols)))}}
+  for(const k of a.hidden){const f=fld(k),T=f&&tbl(f.table);if(T)for(const r of T.rows)r[f.col]=null}
+  o.model.pages=o.model.pages.filter(p=>a.none?false:(a.pages.has(p.id)||p.tooltip));o.sec.users=o.sec.users.filter(x=>x.id===u);o.sec.member={[u]:o.sec.member[u]||[]};return o}
+async function exportWebPage(){const src=await appSource();if(!src){toast('Export the web page from the desktop app or from just_bi.html.');return}
+  const who=viewer,name=who==='author'?'':S.users.find(x=>x.id===who)?.name,json=JSON.stringify(projectFor(who)).replace(/</g,'\\u003c');
+  const html=`<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(M.name)}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+${src.css.map(c=>`<style>${c.replace(/<\/style/gi,'<\\/style')}</style>`).join('\n')}<style id="pagesize"></style></head>
+<body class="published locked">${SHELL_HTML}<div id="tip" class="tip" hidden></div><div id="toast" role="status" aria-live="polite"></div><input type="file" id="csvFile" hidden><input type="file" id="openFile" hidden>
+<script type="application/json" id="justbi-project">${json}<\/script><script data-boot>window.JUSTBI_PUBLISHED=true<\/script>
+${src.js.map(j=>`<script>${j.replace(/<\/script/gi,'<\\/script')}<\/script>`).join('\n')}</body></html>`;
+  if(await saveFile(safeName(M.name)+'.html',html,'html'))toast(who==='author'?'Web page exported. It contains all the data in this project.':`Web page exported for ${name}. Only the rows and columns they can see are inside it.`)}
+
+</script>
+<script>
+'use strict';
 /* just_bi app shell: ribbon, views, report editor, print, model, security, publish, persistence, events */
 const APP='just_bi',EXT='justbi',NATIVE=window.justbiNative||null;
 const framed=(()=>{try{return window.self!==window.top}catch(e){return true}})();
 const R={view:'report',rtab:'Home',page:null,mode:'web',edit:false,editVis:null,ptab:'build',navEdit:false,slicers:{},sel:{},drill:null,paper:'A4',orient:'landscape',printScope:'all',printLayout:'flow',
-  order:{},ask:null,snap:true,grid:8,zoom:'page',showPane:true,phone:false,open:{},fmtClip:null,clip:null,dd:null,ddPos:null,slq:{},pageAsk:false,relEdit:null,filePath:null};
+  order:{},ask:null,snap:true,grid:8,zoom:'spread',showPane:true,phone:false,open:{},fmtClip:null,clip:null,dd:null,ddPos:null,slq:{},pageAsk:false,relEdit:null,filePath:null,pub:false,locked:false,vmenu:null,printVis:null,lastSpread:null};
 let ed=null,preview=null,impMsg='',pub=null,renaming=null,delAsk=null;
-function resetView(){Object.assign(R,{page:M.pages[0]?.id||null,mode:'web',edit:false,editVis:null,ptab:'build',navEdit:false,slicers:{},sel:{},drill:null,ask:null,dd:null,slq:{},pageAsk:false,relEdit:null});ed=null;preview=null;impMsg='';pub=null;renaming=null;delAsk=null;viewer='author';undoS.length=0;redoS.length=0}
+function resetView(){Object.assign(R,{page:M.pages[0]?.id||null,mode:'web',edit:false,editVis:null,ptab:'build',navEdit:false,slicers:{},sel:{},drill:null,ask:null,dd:null,slq:{},pageAsk:false,relEdit:null,vmenu:null,printVis:null});ed=null;preview=null;impMsg='';pub=null;renaming=null;delAsk=null;viewer='author';undoS.length=0;redoS.length=0}
 const page=id=>M.pages.find(p=>p.id===id);
 const selVis=()=>R.view==='report'&&R.edit?page(R.page)?.visuals.find(v=>v.id===R.editVis)||null:null;
 
@@ -1104,23 +1249,30 @@ function loadSample(){const d=sampleData();M=blankModel();M.name='Fees sample';M
    {id:'overview',name:'Overview',cw:1280,ch:720,fmt:{},visuals:[txt('t0','# Fees overview\nFictional law-firm fees · [Active Clients] active clients',16,560),
     {id:'s1',type:'slicer',field:Y,style:'buttons',x:600,y:8,w:300,h:80},{id:'s2',type:'slicer',field:'Clients[Region]',style:'dropdown',x:916,y:8,w:348,h:80},
     card('c1','Total Fees',16,302,{cmp:'Fees vs PY %'}),card('c2','Hours',334,302),card('c3','Avg Rate',652,302),card('c4','Margin %',970,294),
-    {id:'l1',type:'line',field:'Date[Month]',measures:['Total Fees','Fees PY'],title:'Fees by month against last year',x:16,y:222,w:760,h:240},
-    {id:'p1',type:'pie',field:'Fees[Practice]',measure:'Total Fees',title:'Fees by practice',x:792,y:222,w:472,h:240,fmt:{legendPos:'right'}},
+    {id:'l1',type:'line',field:'Date[Month]',measures:['Total Fees','Fees PY'],title:'Fees by month against last year',tooltip:'tips:tb2',x:16,y:222,w:760,h:240},
+    {id:'p1',type:'pie',field:'Fees[Practice]',measure:'Total Fees',title:'Fees by practice',tooltip:'tips:tb1',x:792,y:222,w:472,h:240,fmt:{legendPos:'right'}},
     {id:'k1',type:'column',field:'Clients[Region]',legend:'Fees[Practice]',measures:['Total Fees'],stacked:true,sort:'value',title:'Fees by region and practice',x:16,y:478,w:620,h:226},
     {id:'b3',type:'bar',field:'Clients[Sector]',measures:['Hours'],title:'Hours by sector',x:652,y:478,w:612,h:226}]},
    {id:'clients',name:'Client detail',cw:1280,ch:720,fmt:{},visuals:[txt('t0','# Client detail\nClick a client name to open its profile.',16,500),
     {id:'s1',type:'slicer',field:Y,style:'buttons',x:540,y:8,w:300,h:80},{id:'s3',type:'slicer',field:'Services[Practice]',style:'dropdown',x:856,y:8,w:408,h:80},
-    {id:'t1',type:'table',cols:['Clients[ClientName]','Clients[Region]','Clients[Sector]'],measures:['Total Fees','Hours','Avg Rate','Share of Fees','Margin %'],drill:'profile',title:'Clients, largest first',x:16,y:96,w:820,h:608,fmt:{cf:'bars',cfMeasure:'Total Fees',band:true}},
-    {id:'sc',type:'scatter',field:'Clients[ClientName]',xMeasure:'Hours',yMeasure:'Total Fees',sizeMeasure:'Large Matters',title:'Hours against fees by client',x:852,y:96,w:412,h:300},
+    {id:'t1',type:'table',cols:['Clients[ClientName]','Clients[Region]','Clients[Sector]'],measures:['Total Fees','Hours','Avg Rate','Share of Fees','Margin %'],drill:'profile',tooltip:'tips:tb3',title:'Clients, largest first',x:16,y:96,w:820,h:608,fmt:{cf:'bars',cfMeasure:'Total Fees',band:true}},
+    {id:'sc',type:'scatter',field:'Clients[ClientName]',xMeasure:'Hours',yMeasure:'Total Fees',sizeMeasure:'Large Matters',tooltip:'tips:tb3',title:'Hours against fees by client',x:852,y:96,w:412,h:300},
     {id:'tm',type:'treemap',field:'Clients[Sector]',measure:'Total Fees',title:'Fees by sector',x:852,y:412,w:412,h:292}]},
    {id:'partner',name:'Partner pack',cw:1280,ch:900,fmt:{},visuals:[txt('t0','# Partner pack\nMargin, rate card and performance',16,500),
     {id:'s1',type:'slicer',field:'Date[Date]',style:'relative',title:'Period',x:540,y:8,w:360,h:84},
     {id:'kp',type:'kpi',measure:'Total Fees',target:'Rate Card Fees',trend:'Date[YearMonth]',title:'Fees against rate card',x:16,y:100,w:400,h:170},
     {id:'g1',type:'gauge',measure:'Margin %',target:'Margin Target',title:'Margin',x:432,y:100,w:300,h:170,fmt:{gaugeMax:'0.6'}},
     {id:'mc',type:'multicard',measures:['Cost','Margin','Large Matters'],x:748,y:100,w:516,h:170},
-    {id:'w1',type:'waterfall',field:'Fees[Practice]',measure:'Margin',sort:'value',title:'Margin by practice',x:16,y:286,w:620,h:290},
+    {id:'w1',type:'waterfall',field:'Fees[Practice]',measure:'Margin',sort:'value',tooltip:'tips:tb1',title:'Margin by practice',x:16,y:286,w:620,h:290},
     {id:'cb',type:'combo',field:'Date[Quarter]',measures:['Total Fees'],lineMeasures:['Margin %'],secondary:true,title:'Fees and margin % by quarter',x:16,y:592,w:620,h:290},
     {id:'mx',type:'matrix',field:'Services[ServiceName]',legend:'Date[Year]',measures:['Total Fees','Margin %'],title:'Services by year',x:652,y:286,w:612,h:596,fmt:{cf:'scale',cfMeasure:'Total Fees'}}]},
+   {id:'tips',name:'Tooltips',hidden:true,tooltip:true,cw:1280,ch:720,fmt:{},visuals:[
+    {id:'tb1',type:'block',title:'Practice detail',x:16,y:16,w:440,h:328,z:-1},{id:'tb1a',type:'card',measure:'Total Fees',cmp:'Fees vs PY %',x:28,y:56,w:200,h:96},{id:'tb1b',type:'card',measure:'Margin %',x:244,y:56,w:200,h:96},
+    {id:'tb1c',type:'bar',field:'Services[ServiceName]',measures:['Total Fees'],title:'By service',x:28,y:164,w:416,h:168},
+    {id:'tb2',type:'block',title:'Month detail',x:472,y:16,w:440,h:328,z:-1},{id:'tb2a',type:'card',measure:'Total Fees',cmp:'Fees vs PY %',x:484,y:56,w:200,h:96},{id:'tb2b',type:'card',measure:'Active Clients',x:700,y:56,w:200,h:96},
+    {id:'tb2c',type:'column',field:'Clients[Region]',measures:['Total Fees'],title:'By region',x:484,y:164,w:416,h:168},
+    {id:'tb3',type:'block',title:'Client snapshot',x:16,y:360,w:440,h:328,z:-1},{id:'tb3a',type:'card',measure:'Total Fees',x:28,y:400,w:200,h:96},{id:'tb3b',type:'card',measure:'Hours',x:244,y:400,w:200,h:96},
+    {id:'tb3c',type:'line',field:'Date[Month]',measures:['Total Fees'],title:'By month',x:28,y:508,w:416,h:168}]},
    {id:'profile',name:'Client profile',hidden:true,cw:1280,ch:540,fmt:{},visuals:[txt('t0','# Client profile',16,600),{id:'s1',type:'slicer',field:Y,style:'buttons',x:640,y:8,w:300,h:80},
     card('c1','Total Fees',16,302,{cmp:'Fees vs PY %'}),card('c2','Hours',334,302),card('c3','Avg Rate',652,302),card('c4','Large Matters',970,294),
     {id:'a1',type:'area',field:'Date[Month]',measures:['Total Fees','Fees PY'],title:'Fees by month against last year',x:16,y:222,w:760,h:300},
@@ -1155,14 +1307,14 @@ function currentPage(){if(A.none)return null;const nav=navPages();let P=page(R.p
   if(!P||(A.pages&&!A.pages.has(P.id))||(P.hidden&&!R.drill&&!(A.author&&R.edit))){P=nav.find(p=>!p.hidden)||nav[0]||null;R.page=P?P.id:null;R.drill=null}return P}
 function renderReport(){if(A.none)return`<div class="doc"><div class="banner">${S.revoked.has(viewer)?'Access revoked. Keys are no longer renewed, so the cached copy on this device can’t be opened.':'This user isn’t in any role, so they see nothing. Assign one of their groups to a role in Security.'}</div></div>`;
   const P=currentPage();if(!P)return'<div class="doc"><div class="banner">No pages are visible to this user’s roles.</div></div>';
-  let h='';if(!A.author)h+=`<div class="viewbar">Viewing as <b>${esc(S.users.find(u=>u.id===viewer)?.name)}</b> · roles: ${esc(A.roles.join(', '))} · rows: ${A.rows?esc([...A.rows].join(', ')||'none'):'all'}${A.hidden.size?' · hidden: '+esc([...A.hidden].join(', ')):''}</div>`;
+  let h='';if(!A.author&&!R.pub)h+=`<div class="viewbar">Viewing as <b>${esc(S.users.find(u=>u.id===viewer)?.name)}</b> · roles: ${esc(A.roles.join(', '))} · rows: ${A.rows?esc([...A.rows].join(', ')||'none'):'all'}${A.hidden.size?' · hidden: '+esc([...A.hidden].join(', ')):''}</div>`;
   if(P.hidden&&R.drill)h+=`<div class="viewbar"><button class="link" data-a="back">← Back to ${esc(page(R.drill.from)?.name||'report')}</button> · ${esc(P.name)}: <b>${esc(R.drill.value)}</b></div>`;
   const sel=R.sel[P.id];if(sel&&R.mode==='web')h+=`<div class="viewbar">Cross-filtered by ${esc(fld(sel.field)?.col)} = <b>${esc(sel.value)}</b> <button class="link" data-a="clearsel">Clear</button></div>`;
   if(R.navEdit&&!R.edit){const nav=navPages();h+=`<div class="doc" style="margin-bottom:12px"><b>Your page order</b> <span class="note">Only pages your roles allow are listed. This order is yours alone and survives republishing.</span>${nav.map((p,i)=>`<div class="row" style="margin-top:6px"><span class="sp">${esc(p.name)}</span><button class="btn sm" data-a="mv" data-id="${p.id}" data-d="-1" ${i?'':'disabled'} aria-label="Move up">↑</button><button class="btn sm" data-a="mv" data-id="${p.id}" data-d="1" ${i<nav.length-1?'':'disabled'} aria-label="Move down">↓</button></div>`).join('')}</div>`}
   if(R.mode==='print')return h+renderPrint(P,navPages());
   const narrow=$('#work')&&$('#work').clientWidth<PHONE_W&&$('#work').clientWidth>0;
   if(R.phone&&!R.edit)return h+`<div class="phoneframe">${renderFlow(P)}</div>`;
-  return h+(narrow&&!R.edit?renderFlow(P):renderCanvas(P))+(R.dd?ddPanelHTML(P):'')}
+  return h+(narrow&&!R.edit?renderFlow(P):renderCanvas(P))+(R.dd?ddPanelHTML(P):'')+(R.vmenu?vmenuHTML(P):'')}
 function renderPane(){if(R.view!=='report'||!R.edit||R.mode!=='web'||!R.showPane)return'';const P=page(R.page);if(!P)return'';const v=selVis();
   if(!v)return`<div class="pane-h"><b>Page and theme</b><span class="note">Select a visual to edit it, or add one from Insert.</span></div>${panePage(P)}`;
   const tab=R.ptab==='format'?'format':'build';
@@ -1196,6 +1348,8 @@ function paneBuild(v){const ms=M.measures.map(m=>m.name);
     case'text':h=`<label class="full">Text<textarea id="vtext_${esc(v.id)}" data-a="vtext" rows="7">${esc(v.text||'')}</textarea></label><p class="note full"># Heading, ## Subheading, **bold**, and [Measure name] for a live value.</p>`;break;
     case'image':h=`<div class="full row"><label class="btn" style="display:inline-flex;align-items:center;cursor:pointer">Choose image…<input type="file" accept="image/*" data-a="vimg" hidden></label>${v.src?`<button class="btn sm" data-a="vimgclr">Remove image</button>`:''}</div>`;break;
     case'shape':h=note('Choose the shape, fill and outline on the Format tab.');break}
+  if(v.type==='block')h=`<label class="full">Block name<input type="text" data-a="ve" data-k="title" value="${esc(v.title||'')}"></label><p class="note full">Visuals placed inside this frame make up the tooltip. Moving the frame moves them too. Pick it from any visual: Build → Tooltip.</p>`;
+  else if(!['slicer','shape'].includes(v.type)){const tb=tooltipBlocks();h+=`<label class="full">Tooltip<select data-a="ve" data-k="tooltip"><option value="">Default (values)</option><option value="none"${v.tooltip==='none'?' selected':''}>None</option>${tb.map(b=>`<option value="${esc(b.key)}"${v.tooltip===b.key?' selected':''}>${esc((M.pages.filter(p=>p.tooltip).length>1?b.P.name+' › ':'')+(b.B.title||'Block'))}</option>`).join('')}</select></label>${tb.length?'':'<p class="note full">Add tooltip blocks from Insert → Tooltip block.</p>'}`}
   return`<div class="fgrid">${h}</div><div class="row" style="margin-top:14px"><button class="btn sm" data-a="vdup">Duplicate</button><button class="btn sm" data-a="vcopy">Copy</button><button class="btn sm" data-a="vpaste" ${R.clip?'':'disabled'}>Paste</button><span class="sp"></span><button class="btn sm warn" data-a="vdel">Delete</button></div>`}
 
 /* ================= print ================= */
@@ -1204,7 +1358,8 @@ function renderPrint(cur,nav){const[pw,ph]=R.paper==='A4'?[794,1123]:[816,1056],
   $('#pagesize').textContent=`@page{size:${R.paper==='A4'?'A4':'letter'} ${R.orient};margin:0}`;
   const pages=R.printScope==='all'&&!cur.hidden?nav.filter(p=>!p.hidden):[cur],sheets=[];let s,used=0;
   const sheet=(P,c)=>{s={P,c,html:''};sheets.push(s);used=0},place=(hh,html,P)=>{if(used>0&&used+hh>avail)sheet(P,true);s.html+=html;used+=hh+GAP};
-  for(const P of pages){migrateLayout(P);sheet(P,false);
+  const pv=R.printVis&&cur.visuals.find(x=>x.id===R.printVis);if(pv){sheet(cur,false);const k=Math.min(cw/pv.w,avail/pv.h,2.4);s.html=`<div class="pcanvas" style="width:${Math.round(pv.w*k)}px;height:${Math.round(pv.h*k)}px"><div class="canvas" style="width:${pv.w}px;height:${pv.h}px;transform:scale(${k});${canvasVars(cur)}">${visSection(pv,cur,'block',true,pv.h)}</div></div>`}
+  for(const P of pv?[]:pages){migrateLayout(P);sheet(P,false);
     if(R.printLayout==='canvas'){const k=Math.min(cw/P.cw,avail/P.ch);s.html=`<div class="pcanvas" style="width:${(P.cw*k).toFixed(0)}px;height:${(P.ch*k).toFixed(0)}px"><div class="canvas" style="width:${P.cw}px;height:${P.ch}px;transform:scale(${k});${canvasVars(P)}">${[...P.visuals].sort(byZ).map(v=>visSection(v,P,'canvas',true)).join('')}</div></div>`;continue}
     const vs=[...P.visuals].filter(v=>!['slicer','shape'].includes(v.type)).sort((a,b)=>a.y-b.y||a.x-b.x),CARDS=['card','multicard','kpi','gauge'];
     for(let i=0;i<vs.length;i++){const v=vs[i];
@@ -1309,32 +1464,33 @@ const CI={new:'<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M12 11v6M9 14h6"/>'
   grid:'<path d="M4 4h16v16H4zM4 9.3h16M4 14.6h16M9.3 4v16M14.6 4v16"/>',pane:'<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M15 4v16"/>',phone:'<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',
   user:'<circle cx="10" cy="8" r="4"/><path d="M3 21a7 7 0 0 1 14 0M19 8v6M16 11h6"/>',group:'<circle cx="8" cy="9" r="3"/><circle cx="16" cy="9" r="3"/><path d="M2 20a6 6 0 0 1 12 0M10 20a6 6 0 0 1 12 0"/>',role:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',
   publish:'<path d="M7 18a5 5 0 0 1-.5-10A6 6 0 0 1 18 8a4 4 0 0 1 0 8"/><path d="M12 12v9M9 15l3-3 3 3"/>',report:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 16v-4M12 16V8M16 16v-6"/>',
-  model:'<rect x="3" y="3" width="7" height="6"/><rect x="14" y="15" width="7" height="6"/><rect x="14" y="3" width="7" height="6"/><path d="M10 6h4M17.5 9v6"/>',security:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',order:'<path d="M7 4v16M4 7l3-3 3 3M17 20V4M14 17l3 3 3-3"/>'};
+  model:'<rect x="3" y="3" width="7" height="6"/><rect x="14" y="15" width="7" height="6"/><rect x="14" y="3" width="7" height="6"/><path d="M10 6h4M17.5 9v6"/>',security:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',order:'<path d="M7 4v16M4 7l3-3 3 3M17 20V4M14 17l3 3 3-3"/>',present:'<rect x="3" y="4" width="18" height="13" rx="1"/><path d="M10 8.5v5l4-2.5zM8 21h8"/>',spread:'<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M7 12h10M7 12l2-2M7 12l2 2M17 12l-2-2M17 12l-2 2"/>',globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',pdfpage:'<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 15h6M12 11v6"/>',pdfdoc:'<path d="M8 3h7l4 4v11H8z"/><path d="M5 6v15h11"/><path d="M15 3v4h4"/>',exitpub:'<path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/><path d="M9 9l6 6M15 9l-6 6"/>'};
 const ci=k=>`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${CI[k]||ICON[k]||''}</svg>`;
 const RTABS=['File','Home','Insert','Format','Model','View','Security','Publish'],TAB_VIEW={Home:'report',Insert:'report',Format:'report',Model:'model',Security:'security',Publish:'publish'},VIEW_TAB={report:'Home',model:'Model',security:'Security',publish:'Publish'};
 function ribbonCmds(){const v=selVis(),au=A.author,B=(c,l,ic,o={})=>`<button class="rb" data-a="cmd" data-c="${c}" ${o.dis?'disabled':''} ${o.on!=null?`aria-pressed="${!!o.on}"`:''} title="${esc(o.tip||l)}">${o.svg||ci(ic)}<span>${esc(l)}</span></button>`,
   G=(label,inner)=>`<div class="rg"><div class="rgb">${inner}</div><div class="rgl">${label}</div></div>`,vis=(...ts)=>ts.map(t=>B('add:'+t,(VTYPES.find(x=>x[0]===t)||['',t])[1],t,{dis:!au})).join(''),
   web=B('mode:web','Web','web',{on:R.mode==='web'})+B('mode:print','Print layout','paper',{on:R.mode==='print'});
   switch(R.rtab){
-    case'File':return G('Project',B('new','New','new')+B('open','Open…','open')+B('save','Save','save',{tip:'Save (Ctrl+S)'})+B('saveas','Save as…','saveas'))+G('Data',B('import','Import CSV…','import')+B('sample','Sample project','sample'))+G('Output',B('print','Print…','print')+(NATIVE?B('pdf','Export PDF','pdf'):''));
-    case'Home':return G('History',B('undo','Undo','undo',{dis:!undoS.length,tip:'Undo (Ctrl+Z)'})+B('redo','Redo','redo',{dis:!redoS.length,tip:'Redo (Ctrl+Y)'}))+G('Report',B('edit','Edit report','edit',{on:R.edit,dis:!au})+B('resetf','Reset filters','reset',{dis:!anyFilters()})+B('navedit','Page order','order',{on:R.navEdit}))+G('Mode',web)+G('Pages',B('addpage','New page','addpage',{dis:!au})+B('pgdup','Duplicate page','dup',{dis:!au}));
-    case'Insert':return G('Pages',B('addpage','New page','addpage',{dis:!au}))+G('Cards',vis('card','multicard','kpi','gauge'))+G('Charts',vis('bar','column','line','area','combo'))+G('More charts',vis('pie','treemap','funnel','waterfall','scatter'))+G('Tables',vis('table','matrix'))+G('Filters',vis('slicer'))+G('Elements',vis('text','image','shape'));
+    case'File':return G('Project',B('new','New','new')+B('open','Open…','open')+B('save','Save','save',{tip:'Save (Ctrl+S)'})+B('saveas','Save as…','saveas'))+G('Data',B('import','Import CSV…','import')+B('sample','Sample project','sample'))+G('Output',B('print','Print…','print')+(NATIVE?B('pdf','Export PDF','pdf'):'')+B('webpage','Export web page…','globe',{tip:'Save a standalone web page of the report for the person in View as'}));
+    case'Home':return G('History',B('undo','Undo','undo',{dis:!undoS.length,tip:'Undo (Ctrl+Z)'})+B('redo','Redo','redo',{dis:!redoS.length,tip:'Redo (Ctrl+Y)'}))+G('Report',B('edit','Edit report','edit',{on:R.edit,dis:!au})+B('resetf','Reset filters','reset',{dis:!anyFilters()})+B('navedit','Page order','order',{on:R.navEdit}))+G('Mode',web)+G('Share',B('pubview','Published view','present',{tip:'Show only the page and its tabs, like the published web page (Esc to leave)'}))+G('Pages',B('addpage','New page','addpage',{dis:!au})+B('pgdup','Duplicate page','dup',{dis:!au}));
+    case'Insert':return G('Pages',B('addpage','New page','addpage',{dis:!au}))+G('Cards',vis('card','multicard','kpi','gauge'))+G('Charts',vis('bar','column','line','area','combo'))+G('More charts',vis('pie','treemap','funnel','waterfall','scatter'))+G('Tables',vis('table','matrix'))+G('Filters',vis('slicer'))+G('Elements',vis('text','image','shape'))+G('Tooltips',B('tippage','Tooltip page','tippage',{dis:!au})+B('add:block','Tooltip block','block',{dis:!au}));
     case'Format':return G('Theme',Object.keys(THEMES).map(n=>`<button class="rb" data-a="cmd" data-c="theme:${n}" aria-pressed="${M.theme.name===n}" title="${n} theme" ${au?'':'disabled'}><span class="sws">${THEMES[n].palette.slice(0,4).map(c=>`<i style="background:${c}"></i>`).join('')}</span><span>${n}</span></button>`).join(''))
       +G('Visual',B('fcopy','Copy format','brush',{dis:!v})+B('fpaste','Paste format','paste',{dis:!v||!R.fmtClip})+B('freset','Reset format','reset',{dis:!v}))+G('Arrange',B('front','Bring to front','front',{dis:!v})+B('back','Send to back','back',{dis:!v})+B('vdup','Duplicate','dup',{dis:!v})+B('vdel','Delete','trash',{dis:!v}))
       +G('Align on page',[['alL','Left'],['alC','Centre'],['alR','Right'],['alT','Top'],['alM','Middle'],['alB','Bottom']].map(([c,l])=>B(c,l,c,{dis:!v})).join(''));
     case'Model':return G('Data',B('import','Import CSV…','import'))+G('Joins',B('newjoin','New join','join',{dis:Object.keys(M.tables).length<2})+B('autoarr','Auto arrange','arrange'))+G('Calculations',B('newm','New measure','measure')+B('newc','New column','calccol',{dis:!Object.keys(M.tables).length}));
-    case'View':return G('Zoom',B('zoom:page','Fit to page','fit',{on:R.zoom==='page'})+B('zoom:fit','Fit to width','fitw',{on:R.zoom==='fit'})+['0.5','0.75','1','1.25','1.5'].map(z=>B('zoom:'+z,Math.round(z*100)+'%','zoom',{on:R.zoom===z})).join(''))+G('Layout',B('snap','Snap to grid','grid',{on:R.snap})+B('panetog','Format pane','pane',{on:R.showPane})+B('phone','Phone layout','phone',{on:R.phone}))+G('Mode',web);
+    case'View':return G('Zoom',B('zoom:spread','Spread to fill','spread',{on:R.zoom==='spread',tip:'Stretch the page to fill the window (reading only; editing uses Fit to page)'})+B('zoom:page','Fit to page','fit',{on:R.zoom==='page'})+B('zoom:fit','Fit to width','fitw',{on:R.zoom==='fit'})+['0.5','0.75','1','1.25','1.5'].map(z=>B('zoom:'+z,Math.round(z*100)+'%','zoom',{on:R.zoom===z})).join(''))+G('Layout',B('snap','Snap to grid','grid',{on:R.snap})+B('panetog','Format pane','pane',{on:R.showPane})+B('phone','Phone layout','phone',{on:R.phone}))+G('Mode',web)+G('Share',B('pubview','Published view','present'));
     case'Security':return G('Workspace',B('adduser','Add user','user')+B('addgroup','Add group','group'))+G('Report',B('addrole','Add role','role'));
-    case'Publish':return G('Publish',B('publish','Publish','publish'))}return''}
+    case'Publish':return G('Publish',B('publish','Publish','publish'))+G('Web page',B('webpage','Export web page…','globe',{tip:'Save a standalone web page for the person in View as'})+B('pubview','Published view','present'))}return''}
 function renderChrome(){$('#rtabs').innerHTML=`<div class="brand"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5" fill="#1240e0"/><path d="M7 17v-5M12 17V7M17 17v-8" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg><span>just_bi</span></div>${RTABS.map(t=>`<button class="rt" data-a="rtab" data-v="${t}" aria-pressed="${R.rtab===t}">${t}</button>`).join('')}<span class="sp"></span>`;
   $('#rcmds').innerHTML=ribbonCmds();
   $('#rail').innerHTML=[['report','Report'],['model','Model'],['security','Security'],['publish','Publish']].map(([k,l])=>`<button data-a="view" data-v="${k}" aria-pressed="${R.view===k}" title="${l} view">${ci(k)}<span>${l}</span></button>`).join('');
   if(document.activeElement!==$('#projName'))$('#projName').value=M.name;
   $('#viewas').innerHTML=`<option value="author">Author (you)</option>`+S.users.map(u=>`<option value="${u.id}"${u.id===viewer?' selected':''}>${esc(u.name)}</option>`).join('');
-  const pb=$('#pagebar');if(R.view==='report'&&!A.none){const nav=navPages();pb.hidden=false;pb.innerHTML=nav.map(p=>`<button class="ptab${p.hidden?' hid':''}" data-a="page" data-id="${p.id}" aria-pressed="${p.id===R.page}">${esc(p.name)}</button>`).join('')+(R.edit&&A.author?`<button class="ptab add" data-a="cmd" data-c="addpage" title="New page">+</button>`:'')}else pb.hidden=true;
+  const pb=$('#pagebar');if(R.view==='report'&&!A.none){const nav=navPages();pb.hidden=false;pb.innerHTML=nav.map(p=>`<button class="ptab${p.hidden?' hid':''}" data-a="page" data-id="${p.id}" aria-pressed="${p.id===R.page}">${esc(p.name)}</button>`).join('')+(R.edit&&A.author?`<button class="ptab add" data-a="cmd" data-c="addpage" title="New page">+</button>`:'')
+    +(R.mode==='web'&&!R.edit?`<span class="sp"></span><button class="pbi" data-a="qpdf" data-s="page" title="Save this page as a PDF" aria-label="Save this page as a PDF">${ci('pdfpage')}</button><button class="pbi" data-a="qpdf" data-s="doc" title="Save every page as one PDF" aria-label="Save every page as one PDF">${ci('pdfdoc')}</button>${R.pub&&!R.locked?`<button class="pbi" data-a="pubexit" title="Leave published view (Esc)" aria-label="Leave published view">${ci('exitpub')}</button>`:''}`:'')}else pb.hidden=true;
   const P=page(R.page),v=selVis(),VN={report:'Report',model:'Model',security:'Security',publish:'Publish'}[R.view];
   $('#sbl').textContent=[VN,R.view==='report'&&P?`${P.name}${R.mode==='print'?' · print layout':R.edit?' · editing':''}`:'',v?`${(VTYPES.find(t=>t[0]===v.type)||['',''])[1]} · ${Math.round(v.w)} × ${Math.round(v.h)} at ${Math.round(v.x)}, ${Math.round(v.y)}`:'',viewer!=='author'?'viewing as '+(S.users.find(u=>u.id===viewer)?.name||''):''].filter(Boolean).join('  ·  ');
-  document.body.classList.toggle('editing',R.view==='report'&&R.edit&&R.mode==='web'&&R.showPane);
+  bodyClasses();
   if(NATIVE)NATIVE.setTitle(`${M.name}${R.filePath?' — '+R.filePath.split(/[\\/]/).pop():''} — ${APP}`);else document.title=`${M.name} — ${APP}`}
 
 /* ================= import / export / files ================= */
@@ -1356,7 +1512,8 @@ async function openProjectDialog(){if(NATIVE){const r=await NATIVE.openProject()
 function openProjectText(text,name,path){try{fromJSON(JSON.parse(text));R.filePath=path||null;R.view='report';R.rtab='Home';dirty();render();toast('Opened '+String(name).split(/[\\/]/).pop())}catch(e){toast('Could not open: '+e.message)}}
 async function exportPDF(){if(!NATIVE)return;R.view='report';R.mode='print';R.edit=false;render();await new Promise(r=>setTimeout(r,450));const p=await NATIVE.exportPDF({paper:R.paper,landscape:R.orient==='landscape',name:safeName(M.name)});if(p)setStatus('PDF saved to '+p)}
 function doPrint(){if(framed){toast('Printing works in the desktop app or when index.html is opened directly.');return}if(R.view!=='report'||R.mode!=='print'){R.view='report';R.mode='print';R.edit=false;render()}setTimeout(()=>{try{window.print()}catch(e){toast('Printing is blocked here.')}},350)}
-function exportVisualCSV(v){const P=page(R.page),ctx=pageCtx(P,v.id),q=x=>{const s=x==null?'':String(x);return/[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s},num=x=>x==null?'':typeof x==='number'?+x.toFixed(6):x;let lines=[];
+function exportVisualCSV(v){return visualAction('csv',v)}
+function exportVisualCSVOld(v){const P=page(R.page),ctx=pageCtx(P,v.id),q=x=>{const s=x==null?'':String(x);return/[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s},num=x=>x==null?'':typeof x==='number'?+x.toFixed(6):x;let lines=[];
   if(v.type==='table'){const d=tableData(v,ctx);if(d.err)return;lines=[[...d.cols.map(c=>c.col),...d.ms],...d.rows.map(r=>[...r.k,...r.vals.map(num)])]}
   else{const d=matrixData(v,ctx);if(d.err)return;lines=[[d.rf.col,...d.cvals.flatMap(c=>d.ms.map(m=>c==null?m:c+' '+m))],...d.rows.map(r=>[r.r,...r.cells.flat().map(num)])]}
   saveFile(safeName(vtitle(v))+'.csv','﻿'+lines.map(l=>l.map(q).join(',')).join('\r\n'),'csv').then(ok=>{if(ok)toast('Exported '+(lines.length-1)+' rows')})}
@@ -1378,7 +1535,7 @@ const DB='just_bi';
 const idb=()=>new Promise((res,rej)=>{try{const q=indexedDB.open(DB,1);q.onupgradeneeded=()=>q.result.createObjectStore('kv');q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)}catch(e){rej(e)}});
 async function kv(k,v){const db=await idb();return new Promise((res,rej)=>{const tx=db.transaction('kv',v===undefined?'readonly':'readwrite'),st=tx.objectStore('kv'),q=v===undefined?st.get(k):st.put(v,k);tx.oncomplete=()=>res(q.result);tx.onerror=()=>rej(tx.error)})}
 let saveT;const setStatus=t=>{$('#sbr').textContent=t};
-function dirty(){clearTimeout(saveT);saveT=setTimeout(async()=>{try{await kv('project',toJSON());setStatus('Autosaved · '+new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}))}catch(e){setStatus('Autosave unavailable here: use Save')}},900)}
+function dirty(){if(R.locked)return;clearTimeout(saveT);saveT=setTimeout(async()=>{try{await kv('project',toJSON());setStatus('Autosaved · '+new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}))}catch(e){setStatus('Autosave unavailable here: use Save')}},900)}
 const undoS=[],redoS=[];let lastU={k:'',t:0};
 const snapState=()=>JSON.stringify({...modelMeta(),sec:secJSON()});
 function pushUndo(k){const now=Date.now();if(k&&k===lastU.k&&now-lastU.t<1200){lastU.t=now;return}lastU={k:k||'',t:now};undoS.push(snapState());if(undoS.length>100)undoS.shift();redoS.length=0}
@@ -1390,8 +1547,9 @@ function redo(){if(!redoS.length)return;undoS.push(snapState());applyState(redoS
 
 /* ================= render ================= */
 let lastNarrow=null;
-function drawCharts(){for(const c of charts){const el=document.getElementById(c.id);if(!el)continue;const w=el.clientWidth,h=el.clientHeight;if(!w||!h||el.dataset.sz===w+'x'+h)continue;el.dataset.sz=w+'x'+h;try{el.innerHTML=c.draw(w,h)}catch(e){console.error(e);el.innerHTML=errBox(e.message)}}}
-function render(keep){memo=new Map();relIdx=new Map();A=accessFor(viewer);charts=[];if(R.mode!=='print'||R.view!=='report')$('#pagesize').textContent='';
+function drawCharts(){for(const c of charts){const el=document.getElementById(c.id);if(!el)continue;const w=el.clientWidth,h=el.clientHeight;if(!w||!h||el.dataset.sz===w+'x'+h)continue;el.dataset.sz=w+'x'+h;try{el.innerHTML=c.draw(w,h);el.querySelectorAll('title').forEach(t=>{t.parentNode.setAttribute('data-tip',t.textContent);t.remove()})}catch(e){console.error(e);el.innerHTML=errBox(e.message)}}}
+function bodyClasses(){const b=document.body;b.classList.toggle('editing',R.view==='report'&&R.edit&&R.mode==='web'&&R.showPane);b.classList.toggle('published',R.pub&&R.view==='report');b.classList.toggle('locked',R.locked);b.style.setProperty('--pgbg',M?.theme?.pageBg||'')}
+function render(keep){memo=new Map();relIdx=new Map();A=accessFor(viewer);charts=[];hideTip();if(R.pub)R.edit=false;bodyClasses();if(R.mode!=='print'||R.view!=='report')$('#pagesize').textContent='';
   const ae=document.activeElement,fid=ae&&ae.id&&ae!==document.body&&$('#app').contains(ae)?ae.id:null;let selr=null;try{if(fid&&typeof ae.selectionStart==='number')selr=[ae.selectionStart,ae.selectionEnd]}catch(_){}
   const work=$('#work'),pane=$('#pane'),st={w:[work.scrollLeft,work.scrollTop],p:pane.scrollTop,m:[$('.mdwrap')?.scrollLeft||0,$('.mdwrap')?.scrollTop||0]};
   let h='';if(R.ask)h+=`<div class="doc ask"><b>${R.ask==='new'?'Start a new, empty project?':'Load the sample project?'}</b> This replaces what’s open now. Save first if you want to keep it. <span class="row" style="margin-top:8px"><button class="btn sm warn" data-a="askyes">Replace</button><button class="btn sm" data-a="askno">Cancel</button></span></div>`;
@@ -1401,15 +1559,16 @@ function render(keep){memo=new Map();relIdx=new Map();A=accessFor(viewer);charts
   if(keep){work.scrollLeft=st.w[0];work.scrollTop=st.w[1];pane.scrollTop=st.p;const md=$('.mdwrap');if(md){md.scrollLeft=st.m[0];md.scrollTop=st.m[1]}}
   if(fid){const el=document.getElementById(fid);if(el&&el!==document.activeElement){el.focus({preventScroll:true});try{if(selr)el.setSelectionRange(selr[0],selr[1])}catch(_){}}}
   lastNarrow=work.clientWidth<PHONE_W}
-function updZoom(){const k=+($('#canvas')?.dataset.k||0);$('#sbz').textContent=R.view==='report'&&R.mode==='web'&&k?Math.round(k*100)+'%':''}
-const ro=new ResizeObserver(()=>{const narrow=$('#work').clientWidth<PHONE_W;if(lastNarrow!==null&&narrow!==lastNarrow&&R.view==='report'&&!R.edit){render(true);return}scaleCanvas();scaleSheets();drawCharts();updZoom()});
+function updZoom(){const c=$('#canvas'),k=+(c?.dataset.k||0);$('#sbz').textContent=R.view==='report'&&R.mode==='web'&&c?(c.dataset.spread?'Spread to fill':Math.round(k*100)+'%'):''}
+let spT;const ro=new ResizeObserver(()=>{const wk=$('#work'),narrow=wk.clientWidth<PHONE_W;if(lastNarrow!==null&&narrow!==lastNarrow&&R.view==='report'&&!R.edit){render(true);return}
+  if($('#canvas')?.dataset.spread&&R.lastSpread&&(Math.abs(R.lastSpread[0]-wk.clientWidth)>2||Math.abs(R.lastSpread[1]-wk.clientHeight)>2)){clearTimeout(spT);spT=setTimeout(()=>render(true),60);return}scaleCanvas();scaleSheets();drawCharts();updZoom()});
 
 /* ================= commands ================= */
 function alignSel(c){const P=page(R.page),v=selVis();if(!v)return;pushUndo();const m=16;
   if(c==='alL')v.x=m;if(c==='alC')v.x=Math.round((P.cw-v.w)/2);if(c==='alR')v.x=P.cw-v.w-m;if(c==='alT')v.y=m;if(c==='alM')v.y=Math.round((P.ch-v.h)/2);if(c==='alB')v.y=P.ch-v.h-m;dirty()}
 function setView(v){R.view=v;if(TAB_VIEW[R.rtab]&&TAB_VIEW[R.rtab]!==v)R.rtab=VIEW_TAB[v]||R.rtab;R.dd=null;if(v!=='report')R.editVis=null}
 function runCmd(c){const P=page(R.page),v=selVis();
-  if(c.startsWith('add:')){if(!A.author)return;setView('report');R.mode='web';R.edit=true;R.rtab='Insert';const p=currentPage()||P;pushUndo();const nv=addVisual(p,c.slice(4));R.editVis=nv.id;R.ptab='build';dirty();render(true);
+  if(c.startsWith('add:')){if(!A.author)return;setView('report');R.mode='web';R.edit=true;R.pub=false;R.rtab='Insert';pushUndo();let p=currentPage()||P;if(c==='add:block'&&!p.tooltip){p=tooltipPage(true);R.page=p.id}const nv=addVisual(p,c.slice(4));R.editVis=nv.id;R.ptab='build';dirty();render(true);
     setTimeout(()=>document.querySelector(`.vis[data-id="${nv.id}"]`)?.scrollIntoView({block:'nearest',behavior:'smooth'}),60);return}
   if(c.startsWith('mode:')){setView('report');R.mode=c.slice(5);if(R.mode==='print'){R.edit=false;R.editVis=null}render();return}
   if(c.startsWith('zoom:')){R.zoom=c.slice(5);render(true);return}
@@ -1437,7 +1596,10 @@ function runCmd(c){const P=page(R.page),v=selVis();
     case'snap':R.snap=!R.snap;break;case'panetog':R.showPane=!R.showPane;break;case'phone':R.phone=!R.phone;if(R.phone)R.edit=false;setView('report');break;
     case'adduser':case'addgroup':setView('security');render();setTimeout(()=>$(c==='adduser'?'#newUser':'#newGroup')?.focus(),30);return;
     case'addrole':pushUndo();S.roles.push({id:uid('r'),name:'New role',groups:new Set(),rows:S.col?'fixed':'all',fixed:new Set(),pages:new Set(M.pages.map(p=>p.id)),hidden:new Set()});setView('security');dirty();break;
-    case'publish':setView('publish');publish();break}
+    case'publish':setView('publish');publish();break;
+    case'pubview':setView('report');R.mode='web';R.edit=false;R.editVis=null;R.pub=true;R.vmenu=null;break;
+    case'webpage':exportWebPage();return;
+    case'tippage':{if(!A.author)return;pushUndo();const had=!!tooltipPage(false),tp=tooltipPage(true);if(!had){const b=addVisual(tp,'block');b.title='Block 1';R.editVis=b.id}setView('report');R.mode='web';R.edit=true;R.pub=false;R.page=tp.id;dirty();break}}
   render(true)}
 
 /* ================= events ================= */
@@ -1446,6 +1608,7 @@ const MUT=new Set(['pgmove','pgdel2','gal','vechip','vfclr','pfclr','tfclr','add
 const SLA=new Set(['sl','slclear']);
 document.addEventListener('click',e=>{
   if(R.dd&&!e.target.closest('.ddp,[data-a=sldd]')){R.dd=null;render(true);if(!e.target.closest('[data-a]'))return}
+  if(R.vmenu&&!e.target.closest('.vpop,[data-a=vmenu]')){R.vmenu=null;render(true);if(!e.target.closest('[data-a]'))return}
   const t=e.target.closest('[data-a]');if(!t||t.tagName==='INPUT'||t.tagName==='SELECT'||t.tagName==='TEXTAREA'||t.disabled)return;
   const d=t.dataset,P=page(R.page),V=selVis();
   if(MUT.has(d.a))pushUndo(d.a+(d.k||''));
@@ -1459,6 +1622,10 @@ document.addEventListener('click',e=>{
     case'slclear':{const vis=P.visuals.find(x=>x.id===d.vis);slSet(P,vis,null);R.slq[d.vis]='';dirty();break}
     case'sldd':{const r=t.getBoundingClientRect();if(R.dd===d.vis){R.dd=null;break}R.dd=d.vis;R.slq[d.vis]='';const w=Math.max(r.width,240);R.ddPos={x:Math.round(clamp(r.left,8,innerWidth-w-8)),y:Math.round(Math.min(r.bottom+4,innerHeight-320)),w:Math.round(w)};break}
     case'ddclose':R.dd=null;break;
+    case'vmenu':{if(R.vmenu?.id===d.id){R.vmenu=null;break}const r=t.getBoundingClientRect();R.vmenu={id:d.id,x:Math.round(clamp(r.right-230,8,innerWidth-240)),y:Math.round(Math.min(r.bottom+4,innerHeight-200))};hideTip();break}
+    case'vact':{const v=P.visuals.find(x=>x.id===d.id);if(v)visualAction(d.act,v);return}
+    case'qpdf':quickPDF(d.s);return;
+    case'pubexit':R.pub=false;break;
     case'xf':{const vis=P.visuals.find(x=>x.id===d.vis),cur=R.sel[P.id];R.sel[P.id]=cur&&cur.vis===d.vis&&cur.value===d.v?null:{vis:d.vis,field:vis.field,value:d.v};break}
     case'clearsel':R.sel[P.id]=null;break;
     case'drill':R.drill={field:d.field,value:d.v,from:R.page};R.page=d.to;R.sel[d.to]=null;R.edit=false;render();$('#work').scrollTop=0;return;
@@ -1552,7 +1719,8 @@ document.addEventListener('change',e=>{const t=e.target,d=t.dataset,P=page(R.pag
   else if(d.a==='tpreset'){if(!t.value)return;pushUndo();const cur=M.theme.currency;M.theme=themeFrom(t.value);M.theme.currency=cur}
   else if(d.a==='pgsize'){if(t.value==='custom')return;pushUndo();const[w,h]=t.value.split('x').map(Number);P.cw=w;P.ch=h}
   else if(d.a==='pgdim'){pushUndo('pgdim'+d.k);P[d.k]=clamp(+t.value||0,d.k==='cw'?320:240,d.k==='cw'?4000:8000)}
-  else if(d.a==='pghide'){pushUndo();P.hidden=t.checked}
+  else if(d.a==='pghide'){pushUndo();P.hidden=t.checked;if(!t.checked)P.tooltip=false}
+  else if(d.a==='pgtip'){pushUndo();P.tooltip=t.checked;if(t.checked)P.hidden=true}
   else if(t.id==='pgName'){pushUndo('pgname');P.name=t.value.trim()||P.name}
   else if(d.a==='snap'){R.snap=t.checked;mut=false}
   else if(d.a==='gridsz'){R.grid=+t.value;mut=false}
@@ -1572,7 +1740,7 @@ document.addEventListener('input',e=>{const t=e.target,d=t.dataset;
 document.addEventListener('toggle',e=>{const el=e.target;if(el.classList?.contains('fsec')&&el.dataset.s)R.open[el.dataset.s]=el.open},true);
 const inField=t=>!!t.closest?.('input,textarea,select,[contenteditable=true]');
 document.addEventListener('keydown',e=>{const mod=e.ctrlKey||e.metaKey,k=e.key.toLowerCase(),fieldFocus=inField(e.target);
-  if(e.key==='Escape'){if(R.dd){R.dd=null;render(true);return}if(R.relEdit&&R.view==='model'){R.relEdit=null;render(true);return}if(R.editVis){R.editVis=null;render(true);return}}
+  if(e.key==='Escape'){if(R.vmenu){R.vmenu=null;render(true);return}if(R.dd){R.dd=null;render(true);return}if(R.pub&&!R.locked){R.pub=false;render(true);return}if(R.relEdit&&R.view==='model'){R.relEdit=null;render(true);return}if(R.editVis){R.editVis=null;render(true);return}}
   if(e.key==='Enter'&&e.target.id==='renameT'){document.querySelector('[data-a=ren2]')?.click();return}
   if(e.key==='Enter'&&(e.target.id==='newUser'||e.target.id==='newGroup')){document.querySelector(`[data-a=${e.target.id==='newUser'?'adduser':'addgroup'}]`)?.click();return}
   if(mod&&!NATIVE){if(k==='s'){e.preventDefault();saveProject(e.shiftKey);return}if(k==='o'){e.preventDefault();openProjectDialog();return}if(!fieldFocus&&k==='z'){e.preventDefault();e.shiftKey?redo():undo();return}if(!fieldFocus&&k==='y'){e.preventDefault();redo();return}}
@@ -1594,7 +1762,8 @@ if(NATIVE){NATIVE.onMenu(c=>{if(c==='undo'||c==='redo'){if(inField(document.acti
   NATIVE.onOpenPath(o=>openProjectText(o.text,o.path,o.path))}
 
 /* ================= start ================= */
-(async()=>{let o=null;try{const s=await kv('project');if(s)o=JSON.parse(s)}catch(e){}
+(async()=>{if(window.JUSTBI_PUBLISHED){try{const o=JSON.parse($('#justbi-project').textContent);fromJSON(o);const pv=o.published?.viewer;viewer=pv&&pv!=='author'&&S.users.some(u=>u.id===pv)?pv:'author'}catch(e){console.error(e);M=blankModel();S=blankSec();resetView()}R.pub=true;R.locked=true;R.view='report';render();ro.observe($('#work'));return}
+  let o=null;try{const s=await kv('project');if(s)o=JSON.parse(s)}catch(e){}
   try{if(o){fromJSON(o);setStatus('Restored your last session')}else loadSample()}catch(e){console.error(e);loadSample()}render();ro.observe($('#work'))})();
 
 </script>

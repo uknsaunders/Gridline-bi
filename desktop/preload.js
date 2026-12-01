@@ -8,6 +8,8 @@ contextBridge.exposeInMainWorld('justbiNative', {
   saveFile: o => ipcRenderer.invoke('save-file', o),
   exportPDF: o => ipcRenderer.invoke('export-pdf', o),
   setTitle: t => ipcRenderer.send('set-title', t),
+  copyImage: r => ipcRenderer.invoke('copy-image', r),
+  readAppFile: rel => ipcRenderer.invoke('read-app-file', rel),
   onMenu: cb => ipcRenderer.on('menu', (_e, c) => cb(c)),
   onOpenPath: cb => ipcRenderer.on('open-path', (_e, o) => cb(o))
 });

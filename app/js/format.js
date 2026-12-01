@@ -41,7 +41,7 @@ const FSPEC=[
   {s:'Text box',t:['text'],it:[['textSize','Size','num',[8,120]],['textColor','Colour','color'],['textAlign','Alignment','sel',AL],['textBold','Bold','bool'],['vAlign','Vertical position','sel',[['start','Top'],['center','Middle'],['end','Bottom']]]]},
   {s:'Image',t:['image'],it:[['fit','Fit','sel',[['contain','Fit'],['cover','Fill'],['fill','Stretch']]]]},
   {s:'Shape',t:['shape'],it:[['shape','Shape','sel',[['rect','Rectangle'],['ellipse','Ellipse'],['line','Line']]],['fill','Fill','color'],['fillAlpha','Transparency %','range',[0,100]],['stroke','Outline','color'],['strokeWidth','Outline width','num',[0,20]],['radius','Rounded corners','num',[0,200]]]}];
-const D={titleShow:v=>!['card','slicer','text','image','shape','multicard'].includes(v.type),titleSize:15,titleColor:'',titleBold:true,titleAlign:'left',titleBg:'',
+const D={titleShow:v=>!['card','slicer','text','image','shape','multicard','block'].includes(v.type),titleSize:15,titleColor:'',titleBold:true,titleAlign:'left',titleBg:'',
   bg:'',bgAlpha:v=>['text','image'].includes(v.type)?100:0,border:v=>v.type==='shape'?false:M.theme.border,borderColor:()=>M.theme.borderColor,borderWidth:1,radius:v=>v.type==='shape'?0:M.theme.radius,shadow:v=>['text','image','shape'].includes(v.type)?false:M.theme.shadow,
   pad:v=>['text','image','shape'].includes(v.type)?4:v.type==='slicer'?10:14,font:()=>M.theme.font,fontSize:13,fontColor:'',color:'',vary:v=>['pie','treemap','funnel'].includes(v.type),
   labels:v=>['bar','pie','treemap','funnel','waterfall'].includes(v.type),labelSize:11,labelColor:'',xAxis:true,yAxis:true,grid:true,axisSize:11,legend:true,legendPos:'top',units:'auto',decimals:'',
@@ -79,7 +79,7 @@ function ctl(cur,key,label,type,arg,act,extra=''){const id='f_'+act+'_'+key+(ext
     case'measure':return`<label>${esc(label)}<select id="${id}" ${da}><option value="">All measures</option>${M.measures.map(m=>`<option${m.name===cur?' selected':''}>${esc(m.name)}</option>`).join('')}</select></label>`;
     case'color':return`<label>${esc(label)}<span class="crow"><input type="color" id="${id}" ${da} value="${hex6(cur)}"><span class="note">${cur?esc(cur):'Automatic'}</span>${cur?`<button class="btn sm" data-a="${act}clr" data-k="${esc(key)}"${extra}>Reset</button>`:''}</span></label>`}
   return''}
-function paneFormat(v){const sec=FSPEC.filter(x=>(!x.t||x.t.includes(v.type))&&!(x.not||[]).includes(v.type));
+function paneFormat(v){const sec=v.type==='block'?[]:FSPEC.filter(x=>(!x.t||x.t.includes(v.type))&&!(x.not||[]).includes(v.type));
   return`<div class="row" style="margin-bottom:6px"><button class="btn sm" data-a="fcopy">Copy format</button><button class="btn sm" data-a="fpaste" ${R.fmtClip?'':'disabled'}>Paste format</button><button class="btn sm" data-a="freset">Reset</button></div>`+
   sec.map(x=>`<details class="fsec"${R.open[x.s]?' open':''} data-s="${esc(x.s)}"><summary>${esc(x.s)}</summary><div class="fgrid">${x.it.map(([k,l,t,a])=>ctl(F(v,k),k,l,t,a,'vf')).join('')}</div></details>`).join('')+
   `<details class="fsec"${R.open.Position?' open':''} data-s="Position"><summary>Size and position</summary><div class="fgrid">${['x','y','w','h'].map(k=>`<label>${{x:'Left',y:'Top',w:'Width',h:'Height'}[k]}<input type="number" data-a="vpos" data-k="${k}" value="${Math.round(v[k])}"></label>`).join('')}
@@ -92,7 +92,7 @@ function panePage(P){const t=M.theme,sz=P.cw+'x'+P.ch,pre=CANVAS_PRESETS.some(([
    <label>Canvas size<select data-a="pgsize">${CANVAS_PRESETS.map(([k,l])=>`<option value="${k}"${k===pre?' selected':''}>${l}</option>`).join('')}</select></label>
    <label>Width<input type="number" data-a="pgdim" data-k="cw" value="${P.cw}" min="320" max="4000"></label><label>Height<input type="number" data-a="pgdim" data-k="ch" value="${P.ch}" min="240" max="8000"></label>
    ${ctl(P.fmt?.bg||'','bg','Page background','color',null,'pf')}${ctl(+(P.fmt?.bgAlpha||0),'bgAlpha','Transparency %','range',[0,100],'pf')}
-   <label class="tgl"><input type="checkbox" data-a="pghide" ${P.hidden?'checked':''}><span>Drill-through page (hidden from menu)</span></label></div>
+   <label class="tgl"><input type="checkbox" data-a="pghide" ${P.hidden?'checked':''}><span>Hidden page (drill-through, not in the tabs)</span></label><label class="tgl"><input type="checkbox" data-a="pgtip" ${P.tooltip?'checked':''}><span>Tooltip page (holds tooltip blocks)</span></label></div>
    <div class="row" style="margin-top:8px"><button class="btn sm" data-a="pgmove" data-d="-1">← Move page</button><button class="btn sm" data-a="pgmove" data-d="1">Move page →</button><button class="btn sm" data-a="pgdup">Duplicate page</button>${R.pageAsk?`<button class="btn sm warn" data-a="pgdel2">Confirm delete</button><button class="btn sm" data-a="pgdel0">Keep</button>`:`<button class="btn sm warn" data-a="pgdel">Delete page</button>`}</div></details>
   <details class="fsec"${R.open.Theme?' open':''} data-s="Theme"><summary>Report theme</summary><div class="fgrid">
    <label>Preset<select data-a="tpreset"><option value="">Choose…</option>${Object.keys(THEMES).map(n=>`<option${n===t.name?' selected':''}>${n}</option>`).join('')}</select></label>
