@@ -1,76 +1,112 @@
-# Gridline BI
+# just_bi
 
-A Power BI–style reporting tool you run in a browser: load CSV files, relate them, write DAX-style measures, build report pages, set row/page/column security, and print paginated reports to PDF.
+Power BI-style reports built from CSV files. You can:
 
-This is the **desktop prototype**: one self-contained `index.html` with no install and no server. It is for trying the design on real data before building the native apps (Windows first, then Android).
+- load data and join tables, including joins on several columns
+- write DAX-style measures
+- lay out report pages by dragging visuals around, and format everything on them
+- set row, page and column security
+- print paginated reports to PDF
 
-## Run it on Windows
+It runs as a **Windows desktop app**, or as a single HTML file in any browser.
 
-1. Download `index.html` from this repo (open it on GitHub, then use **Download raw file**).
-2. Double-click it. It opens in Edge or Chrome.
-3. The sample project loads the first time. Use **New** in the top bar to start empty.
+## Get it on Windows
 
-Your project autosaves in that browser. Use **Save** to write a `.gridline.json` file you can keep or move to another PC, and **Open** to load one back. Ctrl+S also saves.
+**Desktop app:** open the [Releases](../../releases) page, download `just_bi-Setup-<version>.exe` (installer) or `just_bi-<version>-portable.exe` (no install), and run it.
+The app isn't code-signed yet, so Windows SmartScreen may say "Windows protected your PC". Choose **More info → Run anyway**.
+Every push to `main` also builds the app: see the [Actions](../../actions) tab, open the latest **Windows app** run, and download `just_bi-windows`.
 
-Data stays on your computer: nothing is uploaded anywhere.
+**In a browser:** download [`just_bi.html`](just_bi.html) and double-click it. Everything works except native file dialogs and direct PDF export. Use **Print → Save as PDF** instead.
 
-## Load your own data
+Your work autosaves and reopens where you left off. **File → Save** writes a `.justbi` project file. In the desktop app, double-clicking a `.justbi` file opens it.
 
-- On the **Model** tab, drop CSV files onto the page or choose them. Comma, semicolon and tab separators are detected.
-- UK dates (`dd/mm/yyyy`), ISO dates and `£1,234.50` style amounts are converted automatically. Codes with leading zeros (`001`) stay as text.
-- Each file becomes a table named after the file. **Importing a file with the same name again refreshes that table's data** and keeps the model and report.
-- A `Date` table is built automatically from your date columns and linked to them, so time formulas work.
-- Relationships are suggested where a column name matches and one side has unique values. Use **Add all**, or add them by hand.
-- You can change a column's type, rename a table (formulas and visuals follow the rename), or delete a table.
+## Layout
 
-Try it with the CSVs in [`samples/`](samples/).
+- **Ribbon** (top, grey). The first row holds the command groups (File, Home, Insert, Format, Model, View, Security, Publish); the second row shows that group's commands.
+- **View rail** (left): Report, Model, Security, Publish.
+- **Workspace** (darker grey). Report pages sit on it as white canvases.
+- **Format pane** (right, when editing): Build and Format tabs for the selected visual, or Page and Theme settings when nothing is selected.
+- **Page tabs and status bar** (bottom).
+
+## Data and joins
+
+- On the **Model** view, drop CSV files onto the window or use **Import CSV**.
+  - Comma, semicolon, tab and pipe separators are detected.
+  - UK dates, `£1,234.50` amounts and Excel's Windows-1252 encoding are handled.
+  - Importing a file with the same name as a table refreshes that table and keeps the model and report.
+- The **model diagram** shows tables and their joins.
+  - Drag a table by its header to move it.
+  - Drag a column onto a column in another table to create a join.
+  - Click a join line to edit it.
+- **Multi-column joins.** Add more column pairs to a join and they match as one combined key. For example, `Output[Day + Week] → Rota[Day + Week]` matches `7-41` to `7-41`, like SQL `ON a.Day = b.Day AND a.Week = b.Week`.
+  - The join editor shows whether the "one" side is unique, how many rows on the "many" side find a match, some example keys, and the SQL equivalent.
+  - The sample project joins `Fees` to `RateCard` on Year + Practice. The `samples/Rota.csv` and `samples/Output.csv` files show a Day + Week join.
+- A `Date` table is built automatically from your date columns.
 
 ## Formulas
-
-Measures are evaluated inside each visual's filters (slicers, cross-filters, row security). Supported functions:
 
 | Kind | Functions |
 |---|---|
 | Aggregation | `SUM` `AVERAGE` `MIN` `MAX` `COUNT` `DISTINCTCOUNT` `COUNTROWS` |
 | Filter context | `CALCULATE` with `Table[Col] = "x"`, `Table[Col] IN {..}`, `ALL(Table)`, `ALL(Table[Col])` |
-| Time | `SAMEPERIODLASTYEAR(Date[Date])` `DATESYTD(Date[Date])` (inside `CALCULATE`) |
-| Logic and maths | `DIVIDE` `IF` `AND` `OR` `NOT` `ISBLANK` `COALESCE` `ROUND` `ABS` and the operators `+ - * / & = <> < > <= >= && \|\|` |
-| Calculated columns | `RELATED` `YEAR` `MONTH` `LEFT` `UPPER` `LOWER`, plus `[Column]` for the same row |
+| Time | `SAMEPERIODLASTYEAR(Date[Date])` `DATESYTD(Date[Date])` |
+| Logic and maths | `DIVIDE` `IF` `AND` `OR` `NOT` `ISBLANK` `COALESCE` `ROUND` `ABS`, operators `+ - * / & = <> < > <= >= && \|\|` |
+| Calculated columns | `RELATED` (works across multi-column joins) `YEAR` `MONTH` `LEFT` `UPPER` `LOWER`, and `[Column]` |
 
-Examples:
+## Visuals
 
-```
-Total Fees    = SUM(Fees[Fee])
-Fees PY       = CALCULATE([Total Fees], SAMEPERIODLASTYEAR(Date[Date]))
-Fees YTD      = CALCULATE([Total Fees], DATESYTD(Date[Date]))
-Share of Fees = DIVIDE([Total Fees], CALCULATE([Total Fees], ALL(Clients)))
-```
+- **Cards:** card, multi-row card, KPI (target and trend line), gauge.
+- **Charts:** bar and column (clustered or stacked, with a legend), line, area (stacked or not), line-and-column combo (second axis), pie/donut, treemap, funnel, waterfall, scatter (bubble size).
+- **Tables:** table (drill-through, CSV export) and matrix (rows × columns, subtotals).
+  - Both have conditional formatting: data bars, a colour scale, or up/down arrows.
+- **Other:** text box (headings, **bold**, `[Measure]` live values), image, shape.
+- **Slicers:** buttons, multi-select dropdown, tick-box list with search, between (number or date range), relative date (last 30 days, year to date, last year, and so on), search box.
+  - Single or multi select, and they can be synced across pages.
 
-`ALL()` never removes row-level security filters.
+Click a bar, column, slice or matrix row to cross-filter the page.
 
-## Reports
+## Editing a page
 
-- **Edit report** lets you add pages and visuals (card, bar, column, line, table, slicer). Set each visual's desktop width (out of 12) and phone width (out of 4).
-- Click a bar or column to cross-filter the page.
-- Mark a page as **drill-through**. A table visual can link to it, and it never appears in the menu.
-- Tables have **Export CSV**.
-- **Print** mode lays pages out on A4 or Letter sheets. Long tables continue onto new sheets with headings repeated, and slicer choices print in each header. Use **Print / Save as PDF**, then in the browser dialog set margins to None and tick Background graphics.
+- Press **Edit report**, or insert anything from **Insert**.
+- **Drag** a visual to move it. Use the **handles** to resize it.
+- Visuals snap to the grid and to other visuals' edges and centres. Hold **Alt** while dragging to place freely.
+- **Keyboard:**
+  - Arrow keys nudge (Shift = 10px).
+  - Delete removes.
+  - Ctrl+D duplicates; Ctrl+C / Ctrl+V copy and paste.
+  - Ctrl+Z / Ctrl+Y undo and redo.
+- **Format** tab: title, background, transparency, border, corners, shadow, padding, font, data colours, data labels, axes, gridlines, legend, display units and decimals, plus settings specific to each visual type.
+  - Use **Copy format / Paste format** to copy styling between visuals.
+- **Page settings:** canvas size (16:9, 4:3, tall, Letter, A4 or custom) and background.
+- **Themes:** Cobalt, Classic, Harbour, Midnight and Mono, or edit the palette, fonts, currency and default styling.
+- **View → Phone layout** previews how the page stacks on a phone.
 
-## Security
+## Printing
 
-- On the **Security** tab, workspace users and groups, an access mapping table (group → allowed values), and roles that control rows, pages and hidden columns.
-- **View as** in the top bar shows the report as any user.
-- The **Publish** tab simulates splitting the data on the security column into encrypted partition files with one key each, and shows each user's keyring. Nothing is actually encrypted or uploaded yet.
+**Print layout** has two modes:
 
-## Limits of the prototype
+- **Paginated:** tables flow onto new sheets with headings repeated.
+- **As on screen:** one sheet per page.
 
-- The formula engine runs in JavaScript in the browser. It is fine for tens of thousands of rows, but it will slow down on very large files. The native apps will hand queries to DuckDB.
-- Autosave uses the browser's storage. Clearing site data removes it, so keep a saved `.gridline.json` file of anything important.
-- Only one relationship per pair of tables, filtering in one direction (one → many).
+Choose A4 or Letter, portrait or landscape. Slicer choices print in each header. In the desktop app, **Export PDF** saves a PDF directly.
 
-## Roadmap
+## Security (prototype)
 
-1. Prove the model, formula and report design on real data (this prototype).
-2. Windows app (Flutter + DuckDB), opening the same project files.
-3. Android app from the same codebase.
-4. Real publishing: sign-in, workspaces, encrypted partitions and keyrings (e.g. Supabase).
+- Set up users and groups, an access mapping table, and roles that control rows, pages and hidden columns.
+- **View as** shows the report through any user's eyes.
+- **Publish** simulates splitting the data into encrypted partitions with one key per file, and shows each user's keyring. Nothing is uploaded yet.
+
+## Project layout
+
+| Path | What it is |
+|---|---|
+| `app/` | The web app (HTML, CSS, JS modules). Open `app/index.html` directly while developing. |
+| `desktop/` | Electron shell for Windows: native dialogs, PDF export, menus, `.justbi` file association. `npm start` runs it; `npm run dist` builds the installer. |
+| `scripts/bundle.js` | Rebuilds `just_bi.html` (single file) from `app/`. |
+| `.github/workflows/windows.yml` | Builds the Windows installer and portable exe. A `v*` tag attaches them to a release. |
+| `samples/` | Example CSVs. |
+
+## Limits
+
+- Formulas run in JavaScript, which is fine for tens of thousands of rows. A DuckDB engine is the next step for big files.
+- Each pair of tables can have one join, filtering one way (one → many).

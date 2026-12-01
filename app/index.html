@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>just_bi</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='2' y='2' width='20' height='20' rx='5' fill='%231240e0'/%3E%3Cpath d='M7 17v-5M12 17V7M17 17v-8' stroke='%23fff' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+<style id="pagesize"></style>
+</head>
+<body>
+<div id="app">
+  <header class="rtop"><div class="rtabs" id="rtabs"></div><div class="rtools"><input type="text" id="projName" aria-label="Project name" spellcheck="false"><label for="viewas">View as <select id="viewas"></select></label></div></header>
+  <div class="rcmds" id="rcmds" role="toolbar" aria-label="Commands"></div>
+  <div class="main">
+    <nav class="rail" id="rail" aria-label="Views"></nav>
+    <main class="work" id="work"><p class="note">Loading…</p></main>
+    <aside class="pane" id="pane" aria-label="Visual settings" hidden></aside>
+  </div>
+  <nav class="pagebar" id="pagebar" aria-label="Report pages" hidden></nav>
+  <footer class="statusbar"><span id="sbl"></span><span class="sp"></span><span id="sbr"></span><span id="sbz"></span></footer>
+</div>
+<input type="file" id="csvFile" accept=".csv,.txt,.tsv,text/csv" multiple hidden>
+<input type="file" id="openFile" accept=".justbi,.gridline,.json,application/json" hidden>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="js/engine.js"></script>
+<script src="js/format.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/slicers.js"></script>
+<script src="js/canvas.js"></script>
+<script src="js/modelview.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

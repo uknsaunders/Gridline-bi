@@ -1,0 +1,120 @@
+// just_bi desktop shell (Electron). Loads the web app from ./app and adds native files, PDF export and menus.
+const { app, BrowserWindow, Menu, dialog, ipcMain, shell } = require('electron');
+const path = require('path');
+const fs = require('fs/promises');
+
+let win = null;
+let pendingPath = null;
+const fileArg = argv => argv.find(a => /\.(justbi|gridline)$/i.test(a));
+
+function decode(buf) {
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); }
+  catch (e) { return new TextDecoder('windows-1252').decode(buf); } // Excel "CSV (Comma delimited)" files
+}
+
+async function openPath(p) {
+  try { win.webContents.send('open-path', { path: p, text: decode(await fs.readFile(p)) }); app.addRecentDocument(p); }
+  catch (e) { dialog.showErrorBox('Could not open file', String(e.message || e)); }
+}
+
+function send(cmd) { if (win) win.webContents.send('menu', cmd); }
+
+function buildMenu() {
+  const t = [
+    { label: 'File', submenu: [
+      { label: 'New project', accelerator: 'CmdOrCtrl+N', click: () => send('new') },
+      { label: 'Open…', accelerator: 'CmdOrCtrl+O', click: () => send('open') },
+      { type: 'separator' },
+      { label: 'Save', accelerator: 'CmdOrCtrl+S', click: () => send('save') },
+      { label: 'Save as…', accelerator: 'CmdOrCtrl+Shift+S', click: () => send('saveas') },
+      { type: 'separator' },
+      { label: 'Import CSV…', accelerator: 'CmdOrCtrl+I', click: () => send('import') },
+      { label: 'Print…', accelerator: 'CmdOrCtrl+P', click: () => send('print') },
+      { label: 'Export PDF…', accelerator: 'CmdOrCtrl+Shift+P', click: () => send('pdf') },
+      { type: 'separator' },
+      { role: 'quit', label: 'Exit' }] },
+    { label: 'Edit', submenu: [
+      { label: 'Undo', accelerator: 'CmdOrCtrl+Z', click: () => send('undo') },
+      { label: 'Redo', accelerator: 'CmdOrCtrl+Y', click: () => send('redo') },
+      { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }] },
+    { label: 'View', submenu: [
+      { label: 'Report', accelerator: 'CmdOrCtrl+1', click: () => send('view:report') },
+      { label: 'Model', accelerator: 'CmdOrCtrl+2', click: () => send('view:model') },
+      { label: 'Security', accelerator: 'CmdOrCtrl+3', click: () => send('view:security') },
+      { label: 'Publish', accelerator: 'CmdOrCtrl+4', click: () => send('view:publish') },
+      { type: 'separator' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' },
+      { type: 'separator' }, { role: 'togglefullscreen' }, { role: 'reload' }, { role: 'toggleDevTools' }] },
+    { label: 'Help', submenu: [
+      { label: 'Project on GitHub', click: () => shell.openExternal('https://github.com/uknsaunders/gridline-bi') },
+      { label: 'About just_bi', click: () => dialog.showMessageBox(win, { type: 'info', title: 'just_bi', message: 'just_bi ' + app.getVersion(), detail: 'Power BI-style reports from CSV files.' }) }] }];
+  Menu.setApplicationMenu(Menu.buildFromTemplate(t));
+}
+
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1480, height: 940, minWidth: 980, minHeight: 640, title: 'just_bi', backgroundColor: '#e4e7ed', autoHideMenuBar: true,
+    icon: path.join(__dirname, 'build', 'icon.png'),
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
+  });
+  win.loadFile(path.join(__dirname, 'app', 'index.html'));
+  win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
+  win.webContents.on('did-finish-load', () => {
+    const f = pendingPath || fileArg(process.argv.slice(1)); pendingPath = null; if (f) openPath(f);
+    if (process.env.JUSTBI_SMOKE) smoke();
+  });
+  buildMenu();
+}
+
+// Headless check used in development: screenshot + PDF, then quit.
+async function smoke() {
+  await new Promise(r => setTimeout(r, 2500));
+  const out = process.env.JUSTBI_SMOKE;
+  const img = await win.webContents.capturePage();
+  await fs.writeFile(path.join(out, 'electron.png'), img.toPNG());
+  await win.webContents.executeJavaScript("document.querySelector('[data-c=\"mode:print\"]')?.click()");
+  await new Promise(r => setTimeout(r, 1500));
+  const pdf = await win.webContents.printToPDF({ pageSize: 'A4', landscape: true, printBackground: true, margins: { marginType: 'none' }, preferCSSPageSize: true });
+  await fs.writeFile(path.join(out, 'electron.pdf'), pdf);
+  app.quit();
+}
+
+ipcMain.handle('open-project', async () => {
+  const r = await dialog.showOpenDialog(win, { filters: [{ name: 'just_bi project', extensions: ['justbi', 'gridline', 'json'] }], properties: ['openFile'] });
+  if (r.canceled || !r.filePaths[0]) return null;
+  const p = r.filePaths[0]; app.addRecentDocument(p);
+  return { path: p, text: decode(await fs.readFile(p)) };
+});
+ipcMain.handle('save-project', async (e, { text, path: p, name }) => {
+  if (!p) {
+    const r = await dialog.showSaveDialog(win, { defaultPath: (name || 'project') + '.justbi', filters: [{ name: 'just_bi project', extensions: ['justbi'] }] });
+    if (r.canceled || !r.filePath) return null; p = r.filePath;
+  }
+  await fs.writeFile(p, text, 'utf8'); app.addRecentDocument(p); return p;
+});
+ipcMain.handle('import-csv', async () => {
+  const r = await dialog.showOpenDialog(win, { filters: [{ name: 'CSV files', extensions: ['csv', 'txt', 'tsv'] }], properties: ['openFile', 'multiSelections'] });
+  if (r.canceled) return [];
+  return Promise.all(r.filePaths.map(async p => ({ name: path.basename(p), text: decode(await fs.readFile(p)) })));
+});
+ipcMain.handle('save-file', async (e, { name, text, ext }) => {
+  const r = await dialog.showSaveDialog(win, { defaultPath: name, filters: [{ name: String(ext || 'file').toUpperCase(), extensions: [ext || '*'] }] });
+  if (r.canceled || !r.filePath) return null; await fs.writeFile(r.filePath, text, 'utf8'); return r.filePath;
+});
+ipcMain.handle('export-pdf', async (e, { paper, landscape, name }) => {
+  const r = await dialog.showSaveDialog(win, { defaultPath: (name || 'report') + '.pdf', filters: [{ name: 'PDF', extensions: ['pdf'] }] });
+  if (r.canceled || !r.filePath) return null;
+  const data = await win.webContents.printToPDF({ pageSize: paper === 'Letter' ? 'Letter' : 'A4', landscape: !!landscape, printBackground: true, margins: { marginType: 'none' }, preferCSSPageSize: true });
+  await fs.writeFile(r.filePath, data); shell.openPath(r.filePath); return r.filePath;
+});
+ipcMain.on('set-title', (e, t) => { if (win) win.setTitle(String(t)); });
+
+if (!app.requestSingleInstanceLock()) app.quit();
+else {
+  app.on('second-instance', (e, argv) => {
+    if (!win) return; if (win.isMinimized()) win.restore(); win.focus();
+    const f = fileArg(argv); if (f) openPath(f);
+  });
+  app.on('open-file', (e, p) => { e.preventDefault(); if (win) openPath(p); else pendingPath = p; });
+  app.whenReady().then(createWindow);
+  app.on('window-all-closed', () => app.quit());
+}
