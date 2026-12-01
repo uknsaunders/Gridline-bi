@@ -39,10 +39,12 @@ function buildMenu() {
       { label: 'Redo', accelerator: 'CmdOrCtrl+Y', click: () => send('redo') },
       { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }] },
     { label: 'View', submenu: [
-      { label: 'Report', accelerator: 'CmdOrCtrl+1', click: () => send('view:report') },
-      { label: 'Model', accelerator: 'CmdOrCtrl+2', click: () => send('view:model') },
-      { label: 'Security', accelerator: 'CmdOrCtrl+3', click: () => send('view:security') },
-      { label: 'Publish', accelerator: 'CmdOrCtrl+4', click: () => send('view:publish') },
+      { label: 'Contents', accelerator: 'CmdOrCtrl+1', click: () => send('view:contents') },
+      { label: 'Data', accelerator: 'CmdOrCtrl+2', click: () => send('view:data') },
+      { label: 'Model', accelerator: 'CmdOrCtrl+3', click: () => send('view:model') },
+      { label: 'Report', accelerator: 'CmdOrCtrl+4', click: () => send('view:report') },
+      { label: 'Security', accelerator: 'CmdOrCtrl+5', click: () => send('view:security') },
+      { label: 'Publish', accelerator: 'CmdOrCtrl+6', click: () => send('view:publish') },
       { type: 'separator' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' },
       { type: 'separator' }, { role: 'togglefullscreen' }, { role: 'reload' }, { role: 'toggleDevTools' }] },
     { label: 'Help', submenu: [
@@ -74,6 +76,9 @@ async function smoke() {
   await fs.writeFile(path.join(out, 'electron.png'), img.toPNG());
   const step = async (name, js) => { const r = await Promise.race([win.webContents.executeJavaScript(js).catch(e => 'error ' + e.message), new Promise(r => setTimeout(() => r('timeout'), 8000))]); await fs.appendFile(path.join(out, 'electron-checks.txt'), name + ': ' + r + '\n'); };
   await step('source', "appSource().then(s=>s?s.css.length+' css, '+s.js.length+' js':'null')");
+  await step('report', "(async()=>{setView('report');render();await new Promise(r=>setTimeout(r,800));return R.view+' '+document.querySelectorAll('#canvas .vis').length+' visuals'})()");
+  await step('readFile', "justbiNative.readFile('/tmp/t/smoke.csv').then(r=>r?r.name+' '+r.text.length+' chars':'null')");
+  await step('server', "srvApi('http://localhost:8790',null,'/api/info').then(r=>JSON.stringify(r)).catch(e=>'error '+e.message)");
   await step('copy', "(async()=>{const el=[...document.querySelectorAll('#canvas .vis')].find(x=>x.dataset.id==='p1');const r=el.getBoundingClientRect();return justbiNative.copyImage({x:r.left,y:r.top,width:r.width,height:r.height})})()");
   try { const items = await clipboard.read(); const it = items.find(x => x.types.includes('image/png')); const blob = it && await it.getType('image/png');
     await fs.appendFile(path.join(out, 'electron-checks.txt'), 'clipboard types ' + JSON.stringify(items.map(x => x.types)) + ' png bytes ' + (blob ? blob.size : 0) + '\n');

@@ -296,7 +296,7 @@ const modelMeta=()=>({name:M.name,theme:M.theme,layout:M.layout,rels:M.rels,meas
 function toJSON(){return JSON.stringify({app:APP,v:4,saved:new Date().toISOString(),model:{...modelMeta(),prep:prepJSON(true),tables:Object.values(M.tables).map(T=>({name:T.name,src:T.src,auto:!!T.auto,cols:T.cols,rows:PREP[T.name]?[]:T.rows}))},sec:secJSON(),view:{order:R.order,slicers:slJSON()}})}
 function fromJSON(o){if(!o||!['just_bi','gridline'].includes(o.app))throw Error('Not a just_bi project file');const m=o.model;
   M={name:m.name||'Untitled project',tables:{},rels:(m.rels||[]).map(normRel),measures:(m.measures||[]).map(x=>({...x})),calcs:m.calcs||[],pages:m.pages?.length?m.pages:[newPage('Page 1')],dataVer:m.dataVer||1,theme:m.theme||themeFrom('Cobalt'),layout:m.layout||{},reports:m.reports||null,cur:m.cur,contents:m.contents||null,loadedAt:m.loadedAt||''};ensureWorkspace();prepFrom(m.prep);
-  for(const T of m.tables||[])M.tables[T.name]={...T};S=secFrom(o.sec);resetView();R.order=o.view?.order||{};R.slicers=slFrom(o.view?.slicers);
+  for(const T of m.tables||[])M.tables[T.name]={...T};if(!m.prep&&!window.JUSTBI_PUBLISHED)for(const T of m.tables||[])if(!T.auto&&T.rows?.length)prepAdopt(T.name,T.rows,T.src,T.cols.filter(c=>!c.calc).map(c=>c.name));S=secFrom(o.sec);resetView();R.order=o.view?.order||{};R.slicers=slFrom(o.view?.slicers);
   for(const P of everyPage()){P.fmt=P.fmt||{};for(const v of P.visuals){if(['bar','column'].includes(v.type)&&v.measure&&!(v.measures||[]).length)v.measures=[v.measure]}migrateLayout(P);P.visuals.forEach(normVis)}
   rebuildPrepped();computeCalcs();R.page=M.pages.find(p=>!p.hidden)?.id||M.pages[0].id}
 const DB='just_bi';

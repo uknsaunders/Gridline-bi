@@ -44,7 +44,7 @@ function thumbSVG(P){if(!P)return'';const W=320,H=180,k=Math.min(W/P.cw,H/(P.ch|
   return`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><rect width="${W}" height="${H}" fill="${th.pageBg||'#f3f5f9'}"/>${P.visuals.filter(v=>v.type!=='block').map(v=>{const x=v.x*k,y=v.y*k,w=v.w*k,h=v.h*k;return`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="${col(v.type)}" stroke="${v.type==='slicer'?'#c5cddb':'none'}"/>${marks(v,x,y,w,h)}`}).join('')}</svg>`}
 /* local: built from the open workspace for the person in View as */
 function localContents(){syncRep();const a=accessFor(viewer),reps=Object.fromEntries(M.reports.map(r=>[r.id,r]));
-  return{title:M.contents.title||M.name,asOf:M.loadedAt||'',sections:M.contents.sections.map(s=>({id:s.id,name:s.name,tiles:s.tiles.map(t=>{const r=reps[t.report];if(!r)return null;
+  return{title:M.contents.title||M.name,asOf:M.loadedAt||'',dq:{warn:dataWarnCount()},sections:M.contents.sections.map(s=>({id:s.id,name:s.name,tiles:s.tiles.map(t=>{const r=reps[t.report];if(!r)return null;
     const P=t.page?r.pages.find(p=>p.id===t.page):r.pages.find(p=>p.id===firstPage(r,a)),ok=repAllowed(r,a)&&(!t.page||a.pages==null||a.pages.has(t.page));
     return{id:t.id,report:r.id,page:t.page||'',filters:t.filters||null,title:t.title||(t.page&&P?r.name+' · '+P.name:r.name),desc:t.desc||(t.page?'':r.desc||''),pageName:t.page&&P?P.name:'',thumb:thumbSVG(P),ok,hidden:!!t.hidden}}).filter(Boolean)}))}}
 const CW=()=>window.SRV?.contents||localContents();
@@ -61,7 +61,7 @@ function tileHTML(t,o={}){const ed=o.edit;
 function renderContents(){const C=CW(),ed=R.cedit&&A.author&&!R.pub&&!window.SRV,q=(R.cq||'').trim().toLowerCase();
   const vis=t=>(ed||(t.ok&&!t.hidden))&&(!q||(t.title+' '+t.desc+' '+(t.pageName||'')).toLowerCase().includes(q));
   const all=C.sections.flatMap(s=>s.tiles),rec=!ed&&!q?getRecent().map(x=>{const t=all.find(t=>t.report===x.report&&t.ok&&!t.hidden&&!t.page);return t?{...t,id:t.id,pageName:''}:null}).filter(Boolean).slice(0,4):[];
-  let h=`<div class="cnt"><header class="chead"><div><h1>${ed?`<input class="ctitle" data-a="cset" data-k="title" value="${esc(M.contents.title||'')}" placeholder="${esc(M.name)}">`:esc(C.title||'Reports')}</h1>${C.asOf?`<p>${esc(asOfText(C.asOf))}</p>`:''}</div>
+  let h=`<div class="cnt"><header class="chead"><div><h1>${ed?`<input class="ctitle" data-a="cset" data-k="title" value="${esc(M.contents.title||'')}" placeholder="${esc(M.name)}">`:esc(C.title||'Reports')}</h1>${C.asOf||C.dq?.warn?`<p>${esc(asOfText(C.asOf))}${C.dq?.warn?`${C.asOf?' · ':''}<span class="dqw">⚠ ${C.dq.warn} data check${C.dq.warn===1?'':'s'} need${C.dq.warn===1?'s':''} attention</span>`:''}</p>`:''}</div>
     <div class="cright">${window.SRV?srvUserStrip():''}<label class="csearch">${ci('zoom')}<input id="cq" type="search" placeholder="Search reports" value="${esc(R.cq||'')}" data-a="cq" aria-label="Search reports"></label></div></header>`;
   if(ed)h+=`<div class="banner">Editing the contents page. Drag tiles to reorder them or move them between sections; select a tile to change its title, description, page and filters.</div>`;
   if(rec.length)h+=`<section class="csec"><h2>Recent</h2><div class="ctiles">${rec.map(t=>tileHTML(t)).join('')}</div></section>`;

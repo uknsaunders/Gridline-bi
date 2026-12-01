@@ -77,12 +77,15 @@ async function appSource(){const css=[],js=[];
   for(const el of document.querySelectorAll('head style,head link[rel=stylesheet]')){if(el.id==='pagesize')continue;if(el.tagName==='STYLE'){css.push(el.textContent);continue}const h=el.getAttribute('href');if(/^https?:/.test(h))continue;const t=await readAsset(h);if(t==null)return null;css.push(t)}
   for(const el of document.querySelectorAll('script')){if(el.type==='application/json'||el.hasAttribute('data-boot'))continue;if(el.src){const t=await readAsset(el.getAttribute('src'));if(t==null)return null;js.push(t)}else js.push(el.textContent)}
   return{css,js}}
-function projectFor(u){const o=JSON.parse(toJSON());o.published={viewer:u,at:new Date().toISOString()};if(u==='author')return o;
+function projectFor(u){const o=JSON.parse(toJSON());o.published={viewer:u,at:new Date().toISOString()};
+  /* a web page carries the cleaned tables, never the raw files or cleaning steps */delete o.model.prep;o.model.tables=Object.values(M.tables).map(T=>({name:T.name,src:T.src,auto:!!T.auto,cols:T.cols,rows:JSON.parse(JSON.stringify(T.rows))}));if(u==='author')return o;
   const a=accessFor(u),sc=fld(S.col),tbl=n=>o.model.tables.find(t=>t.name===n);
   if(a.rows&&sc&&tbl(sc.table)){const T=tbl(sc.table);T.rows=T.rows.filter(r=>a.rows.has(String(r[sc.col])));
     for(const rel of M.rels.filter(r=>r.to.table===sc.table)){const keys=new Set(T.rows.map(r=>keyOf(r,rel.to.cols))),F=tbl(rel.from.table);if(F)F.rows=F.rows.filter(r=>keys.has(keyOf(r,rel.from.cols)))}}
   for(const k of a.hidden){const f=fld(k),T=f&&tbl(f.table);if(T)for(const r of T.rows)r[f.col]=null}
-  o.model.pages=o.model.pages.filter(p=>a.none?false:(a.pages.has(p.id)||p.tooltip));o.sec.users=o.sec.users.filter(x=>x.id===u);o.sec.member={[u]:o.sec.member[u]||[]};return o}
+  const okp=p=>a.none?false:(a.pages==null||a.pages.has(p.id)||p.tooltip);o.model.reports=(o.model.reports||[]).map(r=>({...r,pages:r.pages.filter(okp)})).filter(r=>r.pages.some(p=>!p.tooltip));
+  if(!o.model.reports.some(r=>r.id===o.model.cur))o.model.cur=o.model.reports[0]?.id;const keep=new Set(o.model.reports.map(r=>r.id));
+  if(o.model.contents)o.model.contents.sections=o.model.contents.sections.map(s=>({...s,tiles:s.tiles.filter(t=>keep.has(t.report)&&(!t.page||o.model.reports.some(r=>r.pages.some(p=>p.id===t.page))))})).filter(s=>s.tiles.length);o.sec.users=o.sec.users.filter(x=>x.id===u);o.sec.member={[u]:o.sec.member[u]||[]};return o}
 async function exportWebPage(){const src=await appSource();if(!src){toast('Export the web page from the desktop app or from just_bi.html.');return}
   const who=viewer,name=who==='author'?'':S.users.find(x=>x.id===who)?.name,json=JSON.stringify(projectFor(who)).replace(/</g,'\\u003c');
   const html=`<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(M.name)}</title>

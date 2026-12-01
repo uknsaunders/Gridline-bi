@@ -4,13 +4,16 @@
 
 Power BI-style reports built from CSV files. You can:
 
-- load data and join tables, including joins on several columns
+- load data, clean it with recorded steps that replay on every refresh, and check its quality
+- join tables, including joins on several columns
 - write DAX-style measures
+- build several reports over one dataset and gather them on a contents page
 - lay out report pages by dragging visuals around, and format everything on them
 - set row, page and column security
+- publish reports, encrypted, to a just_bi server, where each person signs in and sees only their own data
 - print paginated reports to PDF
 
-It runs as a **Windows desktop app**, or as a single HTML file in any browser.
+It runs as a **Windows desktop app**, or as a single HTML file in any browser. The **server** (see [server/README.md](server/README.md)) runs on any host, with or without Docker.
 
 ## Get it on Windows
 
@@ -24,8 +27,8 @@ Your work autosaves and reopens where you left off. **File → Save** writes a `
 
 ## Layout
 
-- **Ribbon** (top, grey). The first row holds the command groups (File, Home, Insert, Format, Model, View, Security, Publish); the second row shows that group's commands.
-- **View rail** (left): Report, Model, Security, Publish.
+- **Sections** (left): Contents, Data, Model, Report, Security, Publish, which decide what you're working on.
+- **Ribbon** (top, grey). The first row holds the tabs for the current section (File is always there; a report has Home, Insert, Format and View); the second row shows that tab's commands.
 - **Workspace** (darker grey). Report pages sit on it as white canvases.
 - **Format pane** (right, when editing): Build and Format tabs for the selected visual, or Page and Theme settings when nothing is selected.
 - **Page tabs and status bar** (bottom).
@@ -118,11 +121,18 @@ These features work when you read a report, not while you're editing it.
 
 Choose A4 or Letter, portrait or landscape. Slicer choices print in each header. In the desktop app, **Export PDF** saves a PDF directly.
 
-## Security (prototype)
+## Contents and data
 
-- Set up users and groups, an access mapping table, and roles that control rows, pages and hidden columns.
-- **View as** shows the report through any user's eyes.
-- **Publish** simulates splitting the data into encrypted partitions with one key per file, and shows each user's keyring. Nothing is uploaded yet.
+- **Contents** is the front door: report tiles in named sections, with layout thumbnails, search, recently opened reports, and tiles that open one page with filters already set. **Edit contents** lets you drag tiles between sections. The home icon in a report's tab bar comes back here, and every page has its own `#/r/<report>/<page>` address.
+- **Data** keeps your original CSV files and a list of **cleaning steps** (header row, remove rows/columns, rename, change type with the date order, trim, case, replace, map values, blank values, fill down, split, merge, unpivot, filter, remove duplicates) that replay on every refresh. The preview shows quality bars per column and the data at any step; **Profile** summarises each column.
+- **Checks** (not blank, unique, in a list, pattern, range, orphans across a join, freshness, row-count change, control total) are warnings or blocking. They can quarantine failing rows. A refresh that fails a blocking check, or a step that no longer fits the file, keeps the last good data until you load it anyway.
+
+## Security and publishing
+
+- **Security:** users, groups, an access mapping table and roles. Each role sets rows (all, from the mapping table, or fixed values), pages and hidden columns. **View as** shows exactly what a person would see.
+- **Publish** encrypts one dataset file and one file per report on your computer. Each part (shared tables, each security value, each restricted column, each page) has its own AES-256 key, and the keys are wrapped with each person's RSA public key according to their roles. The server stores the files but can't read them, and sends each person only the parts their keys open. Passwords never leave the person's device.
+- **Server** ([server/README.md](server/README.md)): invitations, sign-in, versioning with rollback, a **Manage** page and an activity log. Embed the contents page or any report in SharePoint (Embed web part) or any web page.
+- **Export web page** still makes a single file for one person, with no server needed.
 
 ## Project layout
 
@@ -131,6 +141,7 @@ Choose A4 or Letter, portrait or landscape. Slicer choices print in each header.
 | `app/` | The web app (HTML, CSS, JS modules). Open `app/index.html` directly while developing. |
 | `desktop/` | Electron shell for Windows: native dialogs, PDF export, menus, `.justbi` file association. `npm start` runs it; `npm run dist` builds the installer. |
 | `scripts/bundle.js` | Rebuilds `just_bi.html` (single file) from `app/`. |
+| `server/` | The just_bi server (Node, no dependencies). `Dockerfile` and `docker-compose.yml` (with HTTPS) are in the repo root. |
 | `.github/workflows/windows.yml` | Builds the Windows installer and portable exe. A `v*` tag attaches them to a release. |
 | `samples/` | Example CSVs. |
 

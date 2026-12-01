@@ -401,6 +401,7 @@ body.srvmode .work{padding:0}
 .pemail{min-height:30px;border:1px solid var(--line);border-radius:6px;padding:2px 8px;width:220px;background:var(--bg);color:var(--ink)}
 body.embed .cnt{padding-top:16px}
 a.btn{text-decoration:none;color:var(--ink);display:inline-flex;align-items:center}
+.dqw{color:#b26b00}
 
 </style>
 <style id="pagesize"></style>
@@ -1280,12 +1281,15 @@ async function appSource(){const css=[],js=[];
   for(const el of document.querySelectorAll('head style,head link[rel=stylesheet]')){if(el.id==='pagesize')continue;if(el.tagName==='STYLE'){css.push(el.textContent);continue}const h=el.getAttribute('href');if(/^https?:/.test(h))continue;const t=await readAsset(h);if(t==null)return null;css.push(t)}
   for(const el of document.querySelectorAll('script')){if(el.type==='application/json'||el.hasAttribute('data-boot'))continue;if(el.src){const t=await readAsset(el.getAttribute('src'));if(t==null)return null;js.push(t)}else js.push(el.textContent)}
   return{css,js}}
-function projectFor(u){const o=JSON.parse(toJSON());o.published={viewer:u,at:new Date().toISOString()};if(u==='author')return o;
+function projectFor(u){const o=JSON.parse(toJSON());o.published={viewer:u,at:new Date().toISOString()};
+  /* a web page carries the cleaned tables, never the raw files or cleaning steps */delete o.model.prep;o.model.tables=Object.values(M.tables).map(T=>({name:T.name,src:T.src,auto:!!T.auto,cols:T.cols,rows:JSON.parse(JSON.stringify(T.rows))}));if(u==='author')return o;
   const a=accessFor(u),sc=fld(S.col),tbl=n=>o.model.tables.find(t=>t.name===n);
   if(a.rows&&sc&&tbl(sc.table)){const T=tbl(sc.table);T.rows=T.rows.filter(r=>a.rows.has(String(r[sc.col])));
     for(const rel of M.rels.filter(r=>r.to.table===sc.table)){const keys=new Set(T.rows.map(r=>keyOf(r,rel.to.cols))),F=tbl(rel.from.table);if(F)F.rows=F.rows.filter(r=>keys.has(keyOf(r,rel.from.cols)))}}
   for(const k of a.hidden){const f=fld(k),T=f&&tbl(f.table);if(T)for(const r of T.rows)r[f.col]=null}
-  o.model.pages=o.model.pages.filter(p=>a.none?false:(a.pages.has(p.id)||p.tooltip));o.sec.users=o.sec.users.filter(x=>x.id===u);o.sec.member={[u]:o.sec.member[u]||[]};return o}
+  const okp=p=>a.none?false:(a.pages==null||a.pages.has(p.id)||p.tooltip);o.model.reports=(o.model.reports||[]).map(r=>({...r,pages:r.pages.filter(okp)})).filter(r=>r.pages.some(p=>!p.tooltip));
+  if(!o.model.reports.some(r=>r.id===o.model.cur))o.model.cur=o.model.reports[0]?.id;const keep=new Set(o.model.reports.map(r=>r.id));
+  if(o.model.contents)o.model.contents.sections=o.model.contents.sections.map(s=>({...s,tiles:s.tiles.filter(t=>keep.has(t.report)&&(!t.page||o.model.reports.some(r=>r.pages.some(p=>p.id===t.page))))})).filter(s=>s.tiles.length);o.sec.users=o.sec.users.filter(x=>x.id===u);o.sec.member={[u]:o.sec.member[u]||[]};return o}
 async function exportWebPage(){const src=await appSource();if(!src){toast('Export the web page from the desktop app or from just_bi.html.');return}
   const who=viewer,name=who==='author'?'':S.users.find(x=>x.id===who)?.name,json=JSON.stringify(projectFor(who)).replace(/</g,'\\u003c');
   const html=`<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(M.name)}</title>
@@ -1367,7 +1371,7 @@ function csvRows(txt){txt=txt.replace(/^﻿/,'');const nl=txt.indexOf('\n'),firs
   for(let i=0;i<txt.length;i++){const c=txt[i];if(q){if(c==='"'){if(txt[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
     else if(c==='"')q=true;else if(c===D){row.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&txt[i+1]==='\n')i++;row.push(f);f='';if(row.some(x=>x!==''))rows.push(row);row=[]}else f+=c}
   row.push(f);if(row.some(x=>x!==''))rows.push(row);return rows}
-function gridFromObjects(rows){const cols=[...new Set(rows.flatMap((r,i)=>i<50?Object.keys(r):[]))];return[cols,...rows.map(r=>cols.map(c=>r[c]==null?'':String(r[c])))]}
+function gridFromObjects(rows,only){const cols=only||[...new Set(rows.flatMap((r,i)=>i<50?Object.keys(r):[]))];return[cols,...rows.map(r=>cols.map(c=>r[c]==null?'':String(r[c])))]}
 
 /* ---------- steps ---------- */
 const DCASE=[['upper','UPPER CASE'],['lower','lower case'],['title','Title Case']],DOPS=[['eq','equals'],['ne','does not equal'],['contains','contains'],['notcontains','does not contain'],['blank','is blank'],['notblank','is not blank'],['gt','is greater than'],['lt','is less than']];
@@ -1476,7 +1480,7 @@ function dataWarnCount(){return Object.values(PREP).reduce((n,p)=>n+(p.issues||[
 function prepJSON(withRaw){return Object.fromEntries(Object.entries(PREP).map(([k,p])=>[k,{src:p.src,path:p.path||'',steps:p.steps,rules:p.rules,lastCount:p.lastCount||0,loadedAt:p.loadedAt||'',...(withRaw?{raw:p.raw}:{})}]))}
 function prepFrom(o,keepRaw){const old=PREP;PREP={};for(const[k,v]of Object.entries(o||{}))PREP[k]={...JSON.parse(JSON.stringify({...v,raw:undefined})),raw:v.raw||(keepRaw?old[k]?.raw:null)||null};
   if(keepRaw){for(const k of Object.keys(PREP))if(PREP[k].raw){const b=buildTable(k);if(b.err)PREP[k].err=b.err;else commitTable(k,b)}recheckAll()}}
-function prepAdopt(name,rows,src){PREP[name]={src:src||name+'.csv',path:'',raw:gridFromObjects(rows),steps:[{t:'promote',n:1}],rules:[],lastCount:rows.length,loadedAt:new Date().toISOString()}}
+function prepAdopt(name,rows,src,cols){PREP[name]={src:src||name+'.csv',path:'',raw:gridFromObjects(rows,cols),steps:[{t:'promote',n:1}],rules:[],lastCount:rows.length,loadedAt:new Date().toISOString()}}
 
 /* ---------- import and refresh ---------- */
 function prepImport(list){const done=[];let first=null;
@@ -1500,8 +1504,8 @@ async function refreshTables(names){if(!NATIVE?.readFile){toast('Choose the new 
 const dstate=()=>{const n=R.dtab&&PREP[R.dtab]?R.dtab:Object.keys(PREP)[0];R.dtab=n;return n?PREP[n]:null};
 function dataCmds(B,G,au){const p=dstate(),has=!!p&&au,c=!!(has&&R.dcol);
   return G('Data',B('import','Import CSV…','import')+B('drefresh','Refresh','refresh',{dis:!has,tip:'Load the latest copy of this table’s file'})+B('drefreshall','Refresh all','refresh',{dis:!au||!Object.keys(PREP).length}))
-    +G('Reshape',B('ds:promote','Header row','addpage',{dis:!has})+B('ds:skip','Remove rows','trash',{dis:!has})+B('ds:remove','Remove column','trash',{dis:!c})+B('ds:unpivot','Unpivot','order',{dis:!has})+B('ds:split','Split column','fitw',{dis:!c})+B('ds:merge','Merge columns','join',{dis:!has})+B('ds:filldown','Fill down','alB',{dis:!c}))
-    +G('Clean',B('ds:trim','Trim','brush',{dis:!has})+B('ds:nulls','Blank values','reset',{dis:!has})+B('ds:replace','Replace','paste',{dis:!c})+B('ds:map','Map values','link',{dis:!c})+B('ds:case','Case','alL',{dis:!c})+B('ds:filter','Filter rows','reset',{dis:!c})+B('ds:dedupe','Remove duplicates','dup',{dis:!has}))
+    +G('Reshape',B('ds:skip','Remove rows','trash',{dis:!has})+B('ds:remove','Remove column','trash',{dis:!c})+B('ds:unpivot','Unpivot','order',{dis:!has})+B('ds:split','Split column','fitw',{dis:!c})+B('ds:merge','Merge columns','join',{dis:!has})+B('ds:filldown','Fill down','alB',{dis:!c}))
+    +G('Clean',B('ds:trim','Trim','brush',{dis:!has})+B('ds:nulls','Blank values','reset',{dis:!has})+B('ds:replace','Replace','paste',{dis:!c})+B('ds:map','Map values','link',{dis:!c})+B('ds:case','Case','alL',{dis:!c})+B('ds:filter','Filter rows','reset',{dis:!c})+B('ds:dedupe','Duplicates','dup',{dis:!has,tip:'Remove duplicate rows'}))
     +G('Type',B('ds:type','Change type','calccol',{dis:!c}))
     +G('Checks',B('drule','Add check','rule',{dis:!has,tip:'Add a data quality check on the selected column'}))}
 function stepAt(){const p=dstate();return R.dstep==null||R.dstep>=p.steps.length?p.steps.length-1:R.dstep}
@@ -1527,7 +1531,7 @@ function renderData(){const names=Object.keys(PREP);
   h+=`<div class="dhead"><div><h2>${esc(n)}</h2><p class="note">${esc(p.src||'')}${p.loadedAt?' · loaded '+new Date(p.loadedAt).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):''} · ${(T?.rows.length||0).toLocaleString('en-GB')} rows in the model${p.quar?.length?` · ${p.quar.length} in quarantine`:''}</p></div></div>`;
   if(p.pending)h+=`<div class="banner warn"><b>The new copy of ${esc(p.pending.src)} wasn’t loaded.</b> ${p.pending.err?esc(p.pending.err):p.pending.issues.map(i=>esc(i.label)+': '+esc(i.msg)).join('; ')}. The last good data is still in use. <span class="row" style="margin-top:6px"><button class="btn sm warn" data-a="dpend" data-d="load">Load it anyway</button><button class="btn sm" data-a="dpend" data-d="drop">Discard it</button></span></div>`;
   if(p.err)h+=`<div class="banner warn"><b>Step ${p.err.step+1} (${esc(STEPS[p.steps[p.err.step]?.t]?.l||'')}) failed:</b> ${esc(p.err.msg)} Fix or delete that step; the table keeps its last good data until then.</div>`;
-  if(iss.length&&!p.err)h+=`<div class="banner${iss.some(i=>i.sev==='block')?' warn':''}">${iss.filter(i=>i.sev==='block').length?`<b>${iss.filter(i=>i.sev==='block').length} blocking check(s) failed: publishing is paused until they pass.</b> `:''}${iss.length} check${iss.length===1?'':'s'} need attention. <button class="lnk" data-a="dsub" data-v="checks">See checks</button></div>`;
+  if(iss.length&&!p.err)h+=`<div class="banner${iss.some(i=>i.sev==='block')?' warn':''}">${iss.filter(i=>i.sev==='block').length?`<b>${iss.filter(i=>i.sev==='block').length} blocking check(s) failed: publishing is paused until they pass.</b> `:''}${iss.length} check${iss.length===1?' needs':'s need'} attention. <button class="lnk" data-a="dsub" data-v="checks">See checks</button></div>`;
   h+=`<div class="dtabs">${[['preview','Preview'],['profile','Profile'],['checks',`Checks${iss.length?' ('+iss.length+')':''}`],['quar',`Quarantine${p.quar?.length?' ('+p.quar.length+')':''}`]].map(([k,l])=>`<button data-a="dsub" data-v="${k}" aria-pressed="${sub===k}">${l}</button>`).join('')}${at<p.steps.length-1?`<span class="note">Showing the data after step ${at+1} of ${p.steps.length}</span>`:''}</div>`;
   if(sub==='preview'){if(st.err)h+=`<div class="banner warn">${esc(st.err.msg)}</div>`;else{const N=f.rows.length,lim=200;
       h+=`<div class="dgridw"><table class="dgrid"><thead><tr><th class="rn">#</th>${f.cols.map(c=>{const s=f.stats[c.name],ty=c.type||M.tables[n]?.cols.find(x=>x.name===c.name)?.type||'auto';return`<th data-a="dcol" data-v="${esc(c.name)}" class="${R.dcol===c.name?'sel':''}" title="Click to select this column"><span class="cty">${ty==='number'?'123':ty==='date'?'📅':ty==='text'?'abc':'?'}</span>${esc(c.name)}${qbar(s,N)}</th>`}).join('')}</tr></thead>
@@ -1537,7 +1541,7 @@ function renderData(){const names=Object.keys(PREP);
       const top=[...cnt].sort((a,b)=>b[1]-a[1]).slice(0,3),sorted=[...vs].sort((a,b)=>a<b?-1:a>b?1:0),ty=M.tables[n]?.cols.find(x=>x.name===c.name)?.type||c.type;
       return`<tr><td><b>${esc(c.name)}</b></td><td>${esc(ty||'auto')}</td><td>${qbar(s,N)}</td><td class="r">${s.valid.toLocaleString('en-GB')}</td><td class="r${s.err?' bad':''}">${s.err.toLocaleString('en-GB')}${s.errs.length?`<small> e.g. ${s.errs.map(e=>'“'+esc(e.v)+'”').join(', ')}</small>`:''}</td><td class="r">${s.empty.toLocaleString('en-GB')}</td><td class="r">${cnt.size.toLocaleString('en-GB')}</td><td>${esc(sorted[0]??'')}</td><td>${esc(sorted[sorted.length-1]??'')}</td><td>${top.map(([v,k])=>esc(v)+' <small>('+k+')</small>').join(', ')}</td></tr>`}).join('')}</tbody></table></div>`}
   else if(sub==='checks'){const cols=(T?.cols||[]).filter(c=>!c.calc).map(c=>c.name),rels=M.rels.filter(r=>r.from.table===n);
-    h+=`<p class="note">Checks run on every load and refresh. A <b>warning</b> is shown on the report; a <b>blocking</b> check stops a refreshed file from replacing good data and pauses publishing. Ticking <b>quarantine</b> moves failing rows out of the table so you can review them.</p>`;
+    h+=`<p class="note">Checks run on every load and refresh. A <b>warning</b> is shown on the contents page; a <b>blocking</b> check stops a refreshed file from replacing good data and pauses publishing. Ticking <b>quarantine</b> moves failing rows out of the table so you can review them.</p>`;
     h+=p.rules.length?p.rules.map(r=>{const is=iss.find(i=>i.id===r.id),sel=(k,opts,v)=>`<select data-a="drset" data-id="${r.id}" data-k="${k}">${opts.map(([a,b])=>`<option value="${esc(a)}"${String(v)===String(a)?' selected':''}>${esc(b)}</option>`).join('')}</select>`,inp=(k,ph,w=120)=>`<input id="dr-${r.id}-${k}" data-a="drset" data-id="${r.id}" data-k="${k}" value="${esc(r[k]??'')}" placeholder="${esc(ph)}" style="width:${w}px">`;
       return`<div class="rule ${is?is.sev:'pass'}"><span class="st">${is?(is.sev==='block'?'⛔':'⚠'):'✓'}</span>${sel('t',Object.entries(RULES).map(([k,v])=>[k,v.l]),r.t)}
         ${r.t==='orphans'?sel('rel',[['','Choose a join'],...rels.map(x=>[x.id,`${x.from.cols.join(' + ')} → ${x.to.table}`])],r.rel||''):r.t==='rowchange'?inp('pct','% change',70)+'<span>% change</span>':sel('col',cols.map(c=>[c,c]),r.col)}
@@ -1638,7 +1642,7 @@ function thumbSVG(P){if(!P)return'';const W=320,H=180,k=Math.min(W/P.cw,H/(P.ch|
   return`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><rect width="${W}" height="${H}" fill="${th.pageBg||'#f3f5f9'}"/>${P.visuals.filter(v=>v.type!=='block').map(v=>{const x=v.x*k,y=v.y*k,w=v.w*k,h=v.h*k;return`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="${col(v.type)}" stroke="${v.type==='slicer'?'#c5cddb':'none'}"/>${marks(v,x,y,w,h)}`}).join('')}</svg>`}
 /* local: built from the open workspace for the person in View as */
 function localContents(){syncRep();const a=accessFor(viewer),reps=Object.fromEntries(M.reports.map(r=>[r.id,r]));
-  return{title:M.contents.title||M.name,asOf:M.loadedAt||'',sections:M.contents.sections.map(s=>({id:s.id,name:s.name,tiles:s.tiles.map(t=>{const r=reps[t.report];if(!r)return null;
+  return{title:M.contents.title||M.name,asOf:M.loadedAt||'',dq:{warn:dataWarnCount()},sections:M.contents.sections.map(s=>({id:s.id,name:s.name,tiles:s.tiles.map(t=>{const r=reps[t.report];if(!r)return null;
     const P=t.page?r.pages.find(p=>p.id===t.page):r.pages.find(p=>p.id===firstPage(r,a)),ok=repAllowed(r,a)&&(!t.page||a.pages==null||a.pages.has(t.page));
     return{id:t.id,report:r.id,page:t.page||'',filters:t.filters||null,title:t.title||(t.page&&P?r.name+' · '+P.name:r.name),desc:t.desc||(t.page?'':r.desc||''),pageName:t.page&&P?P.name:'',thumb:thumbSVG(P),ok,hidden:!!t.hidden}}).filter(Boolean)}))}}
 const CW=()=>window.SRV?.contents||localContents();
@@ -1655,7 +1659,7 @@ function tileHTML(t,o={}){const ed=o.edit;
 function renderContents(){const C=CW(),ed=R.cedit&&A.author&&!R.pub&&!window.SRV,q=(R.cq||'').trim().toLowerCase();
   const vis=t=>(ed||(t.ok&&!t.hidden))&&(!q||(t.title+' '+t.desc+' '+(t.pageName||'')).toLowerCase().includes(q));
   const all=C.sections.flatMap(s=>s.tiles),rec=!ed&&!q?getRecent().map(x=>{const t=all.find(t=>t.report===x.report&&t.ok&&!t.hidden&&!t.page);return t?{...t,id:t.id,pageName:''}:null}).filter(Boolean).slice(0,4):[];
-  let h=`<div class="cnt"><header class="chead"><div><h1>${ed?`<input class="ctitle" data-a="cset" data-k="title" value="${esc(M.contents.title||'')}" placeholder="${esc(M.name)}">`:esc(C.title||'Reports')}</h1>${C.asOf?`<p>${esc(asOfText(C.asOf))}</p>`:''}</div>
+  let h=`<div class="cnt"><header class="chead"><div><h1>${ed?`<input class="ctitle" data-a="cset" data-k="title" value="${esc(M.contents.title||'')}" placeholder="${esc(M.name)}">`:esc(C.title||'Reports')}</h1>${C.asOf||C.dq?.warn?`<p>${esc(asOfText(C.asOf))}${C.dq?.warn?`${C.asOf?' · ':''}<span class="dqw">⚠ ${C.dq.warn} data check${C.dq.warn===1?'':'s'} need${C.dq.warn===1?'s':''} attention</span>`:''}</p>`:''}</div>
     <div class="cright">${window.SRV?srvUserStrip():''}<label class="csearch">${ci('zoom')}<input id="cq" type="search" placeholder="Search reports" value="${esc(R.cq||'')}" data-a="cq" aria-label="Search reports"></label></div></header>`;
   if(ed)h+=`<div class="banner">Editing the contents page. Drag tiles to reorder them or move them between sections; select a tile to change its title, description, page and filters.</div>`;
   if(rec.length)h+=`<section class="csec"><h2>Recent</h2><div class="ctiles">${rec.map(t=>tileHTML(t)).join('')}</div></section>`;
@@ -2282,7 +2286,7 @@ const modelMeta=()=>({name:M.name,theme:M.theme,layout:M.layout,rels:M.rels,meas
 function toJSON(){return JSON.stringify({app:APP,v:4,saved:new Date().toISOString(),model:{...modelMeta(),prep:prepJSON(true),tables:Object.values(M.tables).map(T=>({name:T.name,src:T.src,auto:!!T.auto,cols:T.cols,rows:PREP[T.name]?[]:T.rows}))},sec:secJSON(),view:{order:R.order,slicers:slJSON()}})}
 function fromJSON(o){if(!o||!['just_bi','gridline'].includes(o.app))throw Error('Not a just_bi project file');const m=o.model;
   M={name:m.name||'Untitled project',tables:{},rels:(m.rels||[]).map(normRel),measures:(m.measures||[]).map(x=>({...x})),calcs:m.calcs||[],pages:m.pages?.length?m.pages:[newPage('Page 1')],dataVer:m.dataVer||1,theme:m.theme||themeFrom('Cobalt'),layout:m.layout||{},reports:m.reports||null,cur:m.cur,contents:m.contents||null,loadedAt:m.loadedAt||''};ensureWorkspace();prepFrom(m.prep);
-  for(const T of m.tables||[])M.tables[T.name]={...T};S=secFrom(o.sec);resetView();R.order=o.view?.order||{};R.slicers=slFrom(o.view?.slicers);
+  for(const T of m.tables||[])M.tables[T.name]={...T};if(!m.prep&&!window.JUSTBI_PUBLISHED)for(const T of m.tables||[])if(!T.auto&&T.rows?.length)prepAdopt(T.name,T.rows,T.src,T.cols.filter(c=>!c.calc).map(c=>c.name));S=secFrom(o.sec);resetView();R.order=o.view?.order||{};R.slicers=slFrom(o.view?.slicers);
   for(const P of everyPage()){P.fmt=P.fmt||{};for(const v of P.visuals){if(['bar','column'].includes(v.type)&&v.measure&&!(v.measures||[]).length)v.measures=[v.measure]}migrateLayout(P);P.visuals.forEach(normVis)}
   rebuildPrepped();computeCalcs();R.page=M.pages.find(p=>!p.hidden)?.id||M.pages[0].id}
 const DB='just_bi';

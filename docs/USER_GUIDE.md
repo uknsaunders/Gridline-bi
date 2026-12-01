@@ -1,25 +1,33 @@
 # just_bi user guide
 
-just_bi turns CSV files into interactive reports, much like Power BI. You load data, join tables, write formulas, then lay out pages of charts, tables and slicers. You can share those pages as PDFs or as a standalone web page.
+just_bi turns CSV files into interactive reports, much like Power BI:
 
-All the screenshots use the built-in sample project, which has fictional law-firm fees. Open it any time from **File → Sample project**.
+- load and clean your data
+- join tables and write formulas
+- lay out pages of charts, tables and slicers
+- gather reports on a contents page
+- publish them, encrypted, to a just_bi server, where each person signs in and sees only their own data
+
+All the screenshots use the built-in sample workspace, which has fictional law-firm fees. Open it any time from **File → Sample project**.
 
 **Contents**
 
 1. [Installing](#1-installing)
 2. [The screen](#2-the-screen)
-3. [Loading data](#3-loading-data)
-4. [Joining tables](#4-joining-tables)
-5. [Measures and calculated columns](#5-measures-and-calculated-columns)
-6. [Building a report page](#6-building-a-report-page)
-7. [Visual and slicer types](#7-visual-and-slicer-types)
-8. [Tooltips](#8-tooltips)
-9. [Reading and sharing a report](#9-reading-and-sharing-a-report)
-10. [Printing and PDFs](#10-printing-and-pdfs)
-11. [Security](#11-security)
-12. [Saving your work](#12-saving-your-work)
-13. [Keyboard shortcuts](#13-keyboard-shortcuts)
-14. [Limits and tips](#14-limits-and-tips)
+3. [The contents page](#3-the-contents-page)
+4. [Loading and cleaning data](#4-loading-and-cleaning-data)
+5. [Joining tables](#5-joining-tables)
+6. [Measures and calculated columns](#6-measures-and-calculated-columns)
+7. [Building a report page](#7-building-a-report-page)
+8. [Visual and slicer types](#8-visual-and-slicer-types)
+9. [Tooltips](#9-tooltips)
+10. [Reading and sharing a report](#10-reading-and-sharing-a-report)
+11. [Printing and PDFs](#11-printing-and-pdfs)
+12. [Security](#12-security)
+13. [Publishing to a just_bi server](#13-publishing-to-a-just_bi-server)
+14. [Saving your work](#14-saving-your-work)
+15. [Keyboard shortcuts](#15-keyboard-shortcuts)
+16. [Limits and tips](#16-limits-and-tips)
 
 ---
 
@@ -35,7 +43,9 @@ All the screenshots use the built-in sample project, which has fictional law-fir
 
 **In a browser:** download [`just_bi.html`](../just_bi.html) and double-click it. It runs in Edge or Chrome. Everything works except native save dialogs and direct PDF export; use **Print → Save as PDF** instead.
 
-The sample project opens the first time. After that, just_bi reopens wherever you left off.
+The sample workspace opens the first time. After that, just_bi reopens wherever you left off.
+
+To share reports with other people, you'll also need a **just_bi server** (see [Publishing](#13-publishing-to-a-just_bi-server)).
 
 ---
 
@@ -43,45 +53,142 @@ The sample project opens the first time. After that, just_bi reopens wherever yo
 
 ![The main window, numbered](images/01-main-window-labelled.png)
 
+The left-hand bar picks **what you're working on**. The ribbon at the top shows **what you can do** with it. **File** is always there.
+
 | | Part | What it's for |
 |---|---|---|
-| 1 | **Ribbon tabs** | Groups of commands: File, Home, Insert, Format, Model, View, Security, Publish. |
+| 1 | **Ribbon tabs** | The tabs for the current section. A report has Home, Insert, Format and View; the other sections have one tab each. |
 | 2 | **Ribbon commands** | The commands for the selected tab, grouped with a label underneath. |
-| 3 | **View rail** | Switches between the Report, Model, Security and Publish views. |
+| 3 | **Sections** | **Contents**, **Data**, **Model**, **Report**, **Security** and **Publish**, in the order you'd normally work. |
 | 4 | **Workspace** | The grey area. Report pages sit on it as white canvases. |
-| 5 | **Page tabs** | One tab per report page. |
-| 6 | **PDF icons** | Save this page, or every page, as a PDF. |
+| 5 | **Report and page tabs** | Choose the report (when there's more than one), then its pages. |
+| 6 | **Tab bar icons** | Back to the contents page, and save this page or every page as a PDF. |
 | 7 | **Status bar** | What's selected, its size and position, autosave status and zoom. |
-| 8 | **Project name and View as** | Rename the project, or see the report as another user (see [Security](#11-security)). |
+| 8 | **Workspace name and View as** | Rename the workspace, or see everything as another user (see [Security](#12-security)). |
 
-Each ribbon tab looks like this. This is **Insert**:
+This is the **Insert** tab of a report:
 
 ![The Insert ribbon](images/02-ribbon-insert.png)
 
 ---
 
-## 3. Loading data
+## 3. The contents page
 
-1. Click **Model** on the view rail, or **Model → Import CSV**.
-2. Choose one or more CSV files, or drag them onto the window from File Explorer.
-3. Each file becomes a table named after the file. `Fees.csv` becomes the `Fees` table.
+A workspace can hold several reports. They all use the same data, joins and measures. The **contents page** is the front door: a tile for each report, grouped into sections you name.
 
-just_bi handles the awkward parts of real-world CSVs:
+![The contents page](images/22-contents.png)
 
-- Comma, semicolon, tab and pipe separators are detected automatically.
-- UK dates (`28/11/2026`) and amounts like `£1,234.50` or `(500)` are converted.
-- Files saved from Excel as plain "CSV (Comma delimited)" keep their £ signs.
-- Codes with leading zeros, such as `007`, stay as text.
+- **Open a report:** click its tile. The thumbnail is a sketch of the page layout, not your data, so it's safe to show anyone.
+- **Search:** type in the box to filter the tiles. Reports you opened recently appear at the top.
+- **Links with filters:** a tile can open one page with filters already set, such as "Funds clients this year".
+- **Back to contents:** the home icon at the bottom right of every report's tab bar.
+- **Web addresses:** every report page has its own address (`#/r/<report>/<page>`), so the browser's Back button works and you can bookmark a page.
 
-**Refreshing data:** import a file with the same name as an existing table. The data is replaced, and your joins, formulas and report pages stay as they are.
+### Editing the contents page
 
-**Column types:** the **Tables and column types** section on the Model view lists every column. Change a column between text, number and date there if the guess was wrong. You can also rename, preview or delete a table.
+Choose **Contents → Edit contents**.
 
-**Date table:** as soon as any table has a date column, just_bi builds a `Date` table and joins it for you. It has Year, Quarter, Month, MonthNo, YearMonth and Weekday columns. Time formulas such as "same period last year" use it.
+![Editing the contents page](images/23-contents-edit.png)
+
+- **Move tiles:** drag them within a section or into another one.
+- **New section:** add a heading for another group of tiles.
+- **New report:** starts a new report and adds its tile.
+- **Duplicate report:** copies the open report and its pages.
+- **Add link:** adds a tile for the report page you're on, with its current slicer settings.
+
+Select a tile to change its:
+
+- title and description
+- section
+- report, and the page it opens at
+- saved filters
+
+You can also hide a tile, or rename and delete the report itself.
+
+Viewers see only the tiles for reports and pages their roles allow.
 
 ---
 
-## 4. Joining tables
+## 4. Loading and cleaning data
+
+Open **Data** on the left. Choose **Import CSV…** or drag files onto the window. Each file becomes a table named after the file, so `Fees.csv` becomes `Fees`.
+
+![Cleaning steps for the Clients table](images/24-data-steps.png)
+
+### Cleaning steps
+
+just_bi never edits your file. Instead it **records each change as a step** and replays the steps every time the file is loaded or refreshed, like Power Query's applied steps.
+
+1. Select a table on the left, then click a column header in the preview to select that column.
+2. Add a step from the ribbon:
+
+   | Group | Steps |
+   |---|---|
+   | Reshape | Remove rows (top or bottom), Remove column, Unpivot, Split column, Merge columns, Fill down |
+   | Clean | Trim (removes stray spaces and invisible characters), Blank values (treat `N/A`, `-`, `#N/A` and similar as blank), Replace, Map values (`JSY => Jersey`), Case, Filter rows, Duplicates |
+   | Type | Change type: text, number, percent (12% becomes 0.12) or date, with the date order (day/month/year or month/day/year) |
+
+3. The step appears in **Applied steps** on the right. Edit its settings there, move it up or down, or delete it.
+4. Click any step to see the data as it was at that point.
+
+The first step, **Use a row as headers**, handles exports with title rows above the real headings: set it to the row the headings are on.
+
+Each column heading has a **quality bar**:
+
+- **green:** read correctly
+- **red:** couldn't be read as the column's type (hover the cell to see the original)
+- **grey:** blank
+
+The **Profile** tab gives the counts for every column, plus distinct values, minimum, maximum and the most common values.
+
+![Column profile](images/26-data-profile.png)
+
+### Data quality checks
+
+The **Checks** tab holds rules that run on every load and refresh.
+
+![Checks on the Fees table](images/25-data-checks.png)
+
+| Check | Fails when |
+|---|---|
+| Not blank | a value is missing |
+| Unique | a value appears twice (e.g. a client code) |
+| In a list | a value isn't one of the allowed ones |
+| Matches a pattern | a value doesn't fit a pattern, e.g. `^C\d{3}$` |
+| Within a range | a number or date is outside the minimum and maximum |
+| Has a match in the joined table | a row's key has no partner across a join (an "orphan") |
+| Latest date is recent | the newest date is older than N days |
+| Row count hasn't jumped | the row count changes by more than N% since the last load |
+| Total matches a control figure | a column's total differs from your control total |
+
+Each check is either:
+
+- a **warning**, shown on the Checks tab and on the contents page, or
+- **blocking**, which stops publishing until it passes.
+
+Tick **quarantine** to move failing rows out of the table, so the bad rows don't distort the report. The **Quarantine** tab lists them, with the reason, and can export them as CSV.
+
+### Refreshing
+
+- **Refresh** (or **Refresh all**) in the Windows app re-reads the original files from where you imported them.
+- You can also import a file with the same name as an existing table. Its cleaning steps and checks are applied to the new copy, and your joins, formulas and reports stay as they are.
+
+If the new copy fails a **blocking** check, or a step can no longer run because a column was renamed or removed, just_bi keeps the last good data and tells you why:
+
+![A refresh that failed a blocking check](images/27-data-blocked.png)
+
+Choose **Load it anyway** or **Discard it**.
+
+### Other things to know
+
+- Comma, semicolon, tab and pipe separators are detected automatically.
+- Files saved from Excel as plain "CSV (Comma delimited)" keep their £ signs.
+- Codes with leading zeros, such as `007`, stay as text.
+- A `Date` table is built and joined automatically as soon as any table has a date column. Time formulas such as "same period last year" use it.
+
+---
+
+## 5. Joining tables
 
 The Model view shows your tables as cards, with a line for each join.
 
@@ -113,7 +220,7 @@ In the sample, `Fees` joins `RateCard` on **Year + Practice**. The repo also inc
 
 ---
 
-## 5. Measures and calculated columns
+## 6. Measures and calculated columns
 
 **Measures** are calculations that respond to filters, such as total fees, margin % or fees last year. They're worked out again for every bar, card and table cell, using whatever slicers and cross-filters apply.
 
@@ -155,7 +262,7 @@ Fees[RateCardFee] = [Hours] * RELATED(RateCard[TargetRate])
 
 ---
 
-## 6. Building a report page
+## 7. Building a report page
 
 Click **Home → Edit report**, or insert anything from **Insert**. The page switches to the fixed design canvas, and the **pane** opens on the right.
 
@@ -211,7 +318,7 @@ Use **Format → Copy format / Paste format** to give one visual another's styli
 
 ---
 
-## 7. Visual and slicer types
+## 8. Visual and slicer types
 
 ![A page using KPI, gauge, multi-row card, waterfall, combo and matrix visuals](images/14-partner-pack.png)
 
@@ -240,7 +347,7 @@ You can also make a slicer **single select**, hide its "All" option, or **sync**
 
 ---
 
-## 8. Tooltips
+## 9. Tooltips
 
 Hover over any bar, point, slice or table row and a tooltip shows its values:
 
@@ -269,7 +376,7 @@ The sample's three blocks are already wired up:
 
 ---
 
-## 9. Reading and sharing a report
+## 10. Reading and sharing a report
 
 **Reading view** is the report when you're not editing. By default it uses **Spread to fill**, so pages stretch to cover the window like a web page. To use a fixed size instead, choose **View → Fit to page**, **Fit to width** or a percentage.
 
@@ -278,6 +385,7 @@ The sample's three blocks are already wired up:
 - Click a bar, slice, point or matrix row to **cross-filter** the page. Click it again, or **Clear**, to undo.
 - On the Client detail page, click a client's name to **drill through** to its profile page.
 - **Home → Reset filters** clears every slicer and cross-filter.
+- The **home icon** at the bottom right goes back to the contents page.
 
 **Visual menu:** hover a visual and click **⋯** in its corner.
 
@@ -300,7 +408,7 @@ The sample's three blocks are already wired up:
 
 ---
 
-## 10. Printing and PDFs
+## 11. Printing and PDFs
 
 The quickest way is with the two icons at the bottom right of the tab bar:
 
@@ -324,12 +432,12 @@ For more control, use **Home → Print layout**:
 
 ---
 
-## 11. Security
+## 12. Security
 
-just_bi models the security a shared report needs. Open **Security** on the view rail.
+just_bi models the security a shared report needs. Open **Security** on the left.
 
 1. **Security column:** the column row security filters on, for example `Clients[Region]`. It must be on the "one" side of a join.
-2. **Users and groups:** add people and groups, and tick who belongs where.
+2. **Users and groups:** add people and groups, and tick who belongs where. Users and groups are shared by every report in the workspace.
 3. **Access mapping table:** which values each group may see, for example Jersey Office → Jersey.
 4. **Roles:** each role sets:
    - **rows:** all rows, rows from the mapping table, or fixed values
@@ -344,20 +452,111 @@ just_bi models the security a shared report needs. Open **Security** on the view
 
 ![Viewing as Tom: Jersey rows only, Margin hidden, no Partner pack page](images/20-view-as.png)
 
-The **Publish** view simulates secure publishing. The data is split on the security column into separate encrypted files, one key each, and every user is given a keyring of the files they may open. Nothing is uploaded yet; it shows how sharing would work.
+To share reports with these people, publish them to a just_bi server (see [Publishing](#13-publishing-to-a-just_bi-server)). Their roles decide which keys they get.
 
 ---
 
-## 12. Saving your work
+## 13. Publishing to a just_bi server
+
+Publishing shares your reports securely with other people. They sign in through a web browser, on a computer or phone, and see only what their roles allow.
+
+### How the security works
+
+- Your app **encrypts everything before it leaves your computer**: one **dataset** file and one file per **report**.
+- Each file is split into sections:
+  - one per security value (Jersey, Guernsey…)
+  - one per restricted column (such as Cost)
+  - one per report page
+- Every section has its own key.
+- Each person is given only the keys their roles allow, locked with their own password.
+- The server stores the files but **can't open them**. When someone opens a report, the server sends only the sections their keys open: Tom never receives the Guernsey rows, even encrypted.
+- Passwords never leave the person's device, so the server can't reset one. Send a new invitation instead.
+
+### 1. Set up a server
+
+The server is one small program in the repo's `server` folder. It runs on any host, with or without Docker. `server/README.md` explains how. It needs HTTPS, except on `localhost`.
+
+On its first run it prints a **setup code**.
+
+### 2. Connect and sign in
+
+1. In the app, open **Publish**.
+2. Enter the server's address and click **Connect**.
+3. The first time, enter the setup code, your name, email and a password to create the **author** account. After that, just sign in.
+
+![The Publish section](images/28-publish.png)
+
+### 3. Invite people
+
+People and their roles come from **Security**.
+
+1. Add each person's email address in the **People** table.
+2. Click **Invite** (or **Invite everyone with an email address**).
+3. Send each person their link, using **Copy link** or **Email…**.
+
+The link opens a page where they choose a password. Their browser then creates their keys.
+
+### 4. Publish
+
+Click **Publish changes**. Only files that changed are uploaded, and each upload uses new keys.
+
+If someone accepts an invitation after you published, they appear as **waiting for access**. Your next publish gives them their keys, or click **Give access** straight away. You can also do this from the server's **Manage** page.
+
+### What viewers see
+
+People sign in at the server's address:
+
+![Signing in](images/30-sign-in.png)
+
+They see the contents page with only their own reports:
+
+![Tom's contents page: two tiles](images/31-viewer-contents.png)
+
+Reports open full-screen, with a slim tab bar holding the home and PDF icons:
+
+![Tom's report: Jersey rows only, and Margin % blocked because Cost is hidden from his role](images/32-viewer-report.png)
+
+"Remember me" keeps them signed in on that device.
+
+### Managing the server
+
+Authors sign in to the server in a browser and click **Manage**:
+
+![The Manage page](images/33-manage.png)
+
+From there you can:
+
+- see everyone's status and when they last signed in
+- send a new invitation link, or reset someone's access
+- give access to people who are waiting
+- restore an earlier version of any file (the last 10 are kept)
+- hide a report, or hide and reorder tiles
+- read the activity log: sign-ins, opened reports, publishes
+
+### Embedding in SharePoint or a web page
+
+**Publish → Share and embed** gives you a link and an `<iframe>` code. They can point at the contents page, one report, or a single page.
+
+![Link and embed code](images/29-embed.png)
+
+In SharePoint Online, add an **Embed** web part and paste the code. Before that works, a site collection admin must add the server's address under **Site settings → HTML Field Security**. This is a one-off step.
+
+People sign in inside the frame. Embed the contents page once, and every report you publish later appears there automatically.
+
+> **No server?** **File → Export web page** still makes a single `.html` file for the person in **View as**. It contains only their rows, columns and pages, but it's a snapshot that can't be refreshed or revoked.
+
+---
+
+## 14. Saving your work
 
 - **Autosave:** your work is saved automatically and reopens next time. The status bar shows "Autosaved".
-- **File → Save** writes a `.justbi` project file. It holds your data, model, pages and settings in one file you can back up, email or open on another PC. In the Windows app, double-clicking a `.justbi` file opens it.
+- **File → Save** writes a `.justbi` project file. It holds your original files, cleaning steps and checks, model, every report, the contents page and your settings, in one file you can back up or open on another PC. In the Windows app, double-clicking a `.justbi` file opens it.
 - **File → Open** opens a project. Older `.gridline` files still open.
-- **File → New** starts an empty project. **File → Sample project** reloads the demo.
+- **File → New** starts an empty project. **File → Sample project** reloads the demo. Projects from earlier versions open as a workspace with one report.
 
 ---
 
-## 13. Keyboard shortcuts
+## 15. Keyboard shortcuts
 
 | Keys | Action |
 |---|---|
@@ -372,14 +571,16 @@ The **Publish** view simulates secure publishing. The data is split on the secur
 | Ctrl+C / Ctrl+V | Copy / paste a visual |
 | Alt while dragging | Place freely without snapping |
 | Esc | Deselect, close a menu, or leave published view |
-| Ctrl+1 … Ctrl+4 | Report, Model, Security or Publish view (Windows app) |
+| Ctrl+1 … Ctrl+6 | Contents, Data, Model, Report, Security or Publish (Windows app) |
 
 ---
 
-## 14. Limits and tips
+## 16. Limits and tips
 
 - Formulas run inside just_bi itself, which is comfortable up to tens of thousands of rows. Very large files will be slower; a faster engine (DuckDB) is planned.
 - Each pair of tables can have one join, and filters flow one way (one → many).
+- Publishing needs the server on HTTPS (or `localhost`), because browsers only allow the encryption it uses on secure pages.
+- In the browser version, **Refresh** asks you to choose the files again. The Windows app remembers where they came from.
 - Autosave lives on that computer. Keep a saved `.justbi` file of anything important.
 - If a visual says **No access for your role**, the person in **View as** can't see a column it uses.
 - If a join won't save, the "one" side isn't unique. Add another column pair, or swap the direction.
