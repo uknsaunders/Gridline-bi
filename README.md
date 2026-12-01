@@ -1,5 +1,7 @@
 # just_bi
 
+**New here? Read the [user guide](docs/USER_GUIDE.md)**: a full walkthrough with screenshots.
+
 Power BI-style reports built from CSV files. You can:
 
 - load data and join tables, including joins on several columns

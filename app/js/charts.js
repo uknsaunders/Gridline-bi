@@ -244,5 +244,5 @@ function visBody(v,P,ctx,o={}){const fig=(draw,extra='')=>{const id='ch'+charts.
     case'text':return textHTML(v,ctx);
     case'image':return imageHTML(v);
     case'shape':return shapeHTML(v);
-    case'block':return`<div class="blk"><span>${esc(v.title||'Tooltip block')}</span><small>Put visuals inside this frame. They show as the tooltip.</small></div>`}
+    case'block':return`<div class="blk"><span>${esc(v.title||'Tooltip block')}</span>${inBlock(P,v).length?'':'<small>Put visuals inside this frame. They show as the tooltip.</small>'}</div>`}
   return note('Unknown visual type')}

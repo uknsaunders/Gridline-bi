@@ -180,6 +180,7 @@ const errBox=(e,col)=>e==='noaccess'?`<div class="noacc">${LOCK}<span>No access 
 
 /* ---------- CSV import ---------- */
 function parseVal(v){v=v.trim();if(v==='')return null;let m;
+  if(m=/^\(([£$€]?\d[\d,]*(\.\d+)?)\)$/.exec(v)){const n=+m[1].replace(/[£$€,]/g,'');if(!Number.isNaN(n))return -n}
   if(/^-?\d+(\.\d+)?$/.test(v))return/^-?0\d/.test(v)?v:+v;
   if(/^\(?-?[£$€]?\d{1,3}(,\d{3})+(\.\d+)?\)?$/.test(v)||/^-?[£$€]\d+(\.\d+)?$/.test(v)){const n=+v.replace(/[£$€,()]/g,'');return/^\(.*\)$/.test(v)?-n:n}
   if(m=/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/.exec(v))return`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;
