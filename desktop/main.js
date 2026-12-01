@@ -102,7 +102,13 @@ ipcMain.handle('save-project', async (e, { text, path: p, name }) => {
 ipcMain.handle('import-csv', async () => {
   const r = await dialog.showOpenDialog(win, { filters: [{ name: 'CSV files', extensions: ['csv', 'txt', 'tsv'] }], properties: ['openFile', 'multiSelections'] });
   if (r.canceled) return [];
-  return Promise.all(r.filePaths.map(async p => ({ name: path.basename(p), text: decode(await fs.readFile(p)) })));
+  return Promise.all(r.filePaths.map(async p => ({ name: path.basename(p), path: p, text: decode(await fs.readFile(p)) })));
+});
+// Re-read a data file the user imported before (Refresh). Only plain data files.
+ipcMain.handle('read-file', async (e, p) => {
+  p = String(p || '');
+  if (!/\.(csv|txt|tsv)$/i.test(p)) throw new Error('Only data files can be refreshed');
+  try { return { name: path.basename(p), path: p, text: decode(await fs.readFile(p)) }; } catch (err) { return null; }
 });
 ipcMain.handle('save-file', async (e, { name, text, ext }) => {
   const r = await dialog.showSaveDialog(win, { defaultPath: name, filters: [{ name: String(ext || 'file').toUpperCase(), extensions: [ext || '*'] }] });

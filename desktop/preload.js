@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld('justbiNative', {
   openProject: () => ipcRenderer.invoke('open-project'),
   saveProject: o => ipcRenderer.invoke('save-project', o),
   importCSV: () => ipcRenderer.invoke('import-csv'),
+  readFile: p => ipcRenderer.invoke('read-file', p),
   saveFile: o => ipcRenderer.invoke('save-file', o),
   exportPDF: o => ipcRenderer.invoke('export-pdf', o),
   setTitle: t => ipcRenderer.send('set-title', t),

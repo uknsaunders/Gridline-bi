@@ -207,7 +207,7 @@ function renameTable(old,nw){nw=nw.replace(/[^A-Za-z0-9_]/g,'_').replace(/^(\d)/
   const re=new RegExp("(^|[^A-Za-z0-9_\\]'])'?"+old.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+"'?(?=\\s*[\\[\\)])",'g'),fx=s=>s.replace(re,'$1'+nw),ff=s=>s&&s.startsWith(old+'[')?nw+s.slice(old.length):s;
   M.measures.forEach(m=>{m.expr=fx(m.expr);m.ast=null});M.calcs.forEach(c=>{c.expr=fx(c.expr);if(c.table===old)c.table=nw});
   M.rels.forEach(r=>{if(r.from.table===old)r.from.table=nw;if(r.to.table===old)r.to.table=nw});
-  M.pages.forEach(p=>p.visuals.forEach(v=>{FIELD_KEYS.forEach(k=>{if(v[k])v[k]=ff(v[k])});if(v.cols)v.cols=v.cols.map(ff)}));S.col=ff(S.col);S.roles.forEach(r=>{r.hidden=new Set([...r.hidden].map(ff))});computeCalcs();return nw}
+  everyPage().forEach(p=>p.visuals.forEach(v=>{FIELD_KEYS.forEach(k=>{if(v[k])v[k]=ff(v[k])});if(v.cols)v.cols=v.cols.map(ff)}));S.col=ff(S.col);S.roles.forEach(r=>{r.hidden=new Set([...r.hidden].map(ff))});computeCalcs();return nw}
 const isUnique=(T,c)=>{const cs=Array.isArray(c)?c:[c],s=new Set();for(const r of T.rows){const k=keyOf(r,cs);if(s.has(k))return false;s.add(k)}return true};
 function suggestRels(){const out=[],ts=Object.values(M.tables),has=(a,b)=>M.rels.some(r=>(r.from.table===a&&r.to.table===b)||(r.from.table===b&&r.to.table===a));
   for(const T of ts)for(const U of ts){if(U===T||has(T.name,U.name)||U.rows.length>T.rows.length||out.some(o=>(o.from.table===T.name&&o.to.table===U.name)||(o.from.table===U.name&&o.to.table===T.name)))continue;
