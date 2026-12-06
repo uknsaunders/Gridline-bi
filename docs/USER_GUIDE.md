@@ -8,7 +8,12 @@ just_bi turns CSV files into interactive reports, much like Power BI:
 - gather reports on a contents page
 - publish them, encrypted, to a just_bi server, where each person signs in and sees only their own data
 
-All the screenshots use the built-in sample workspace, which has fictional law-firm fees. Open it any time from **File → Sample project**.
+There are two sample workspaces, and everything in them is made up:
+
+- **Law firm sample:** fees, clients, offices and a rate card. All the screenshots use this one.
+- **Bike shop sample:** sales, customers, regions and targets.
+
+Open either one from **File → Samples**.
 
 **Contents**
 
@@ -24,7 +29,7 @@ All the screenshots use the built-in sample workspace, which has fictional law-f
 10. [Reading and sharing a report](#10-reading-and-sharing-a-report)
 11. [Printing and PDFs](#11-printing-and-pdfs)
 12. [Security](#12-security)
-13. [Publishing to a just_bi server](#13-publishing-to-a-just_bi-server)
+13. [Publishing and sharing](#13-publishing-and-sharing)
 14. [Saving your work](#14-saving-your-work)
 15. [Keyboard shortcuts](#15-keyboard-shortcuts)
 16. [Limits and tips](#16-limits-and-tips)
@@ -45,7 +50,7 @@ All the screenshots use the built-in sample workspace, which has fictional law-f
 
 The sample workspace opens the first time. After that, just_bi reopens wherever you left off.
 
-To share reports with other people, you'll also need a **just_bi server** (see [Publishing](#13-publishing-to-a-just_bi-server)).
+To share reports with other people, you'll also need a **just_bi server** (see [Publishing](#13-publishing-and-sharing)).
 
 ---
 
@@ -80,7 +85,7 @@ A workspace can hold several reports. They all use the same data, joins and meas
 
 - **Open a report:** click its tile. The thumbnail is a sketch of the page layout, not your data, so it's safe to show anyone.
 - **Search:** type in the box to filter the tiles. Reports you opened recently appear at the top.
-- **Links with filters:** a tile can open one page with filters already set, such as "Funds clients this year".
+- **Links with filters:** a tile can open one page with filters already set, such as "Corporate clients this year".
 - **Back to contents:** the home icon at the bottom right of every report's tab bar.
 - **Web addresses:** every report page has its own address (`#/r/<report>/<page>`), so the browser's Back button works and you can bookmark a page.
 
@@ -125,7 +130,7 @@ just_bi never edits your file. Instead it **records each change as a step** and 
    | Group | Steps |
    |---|---|
    | Reshape | Remove rows (top or bottom), Remove column, Unpivot, Split column, Merge columns, Fill down |
-   | Clean | Trim (removes stray spaces and invisible characters), Blank values (treat `N/A`, `-`, `#N/A` and similar as blank), Replace, Map values (`JSY => Jersey`), Case, Filter rows, Duplicates |
+   | Clean | Trim (removes stray spaces and invisible characters), Blank values (treat `N/A`, `-`, `#N/A` and similar as blank), Replace, Map values (`KGM => Kingsmere`), Case, Filter rows, Duplicates |
    | Type | Change type: text, number, percent (12% becomes 0.12) or date, with the date order (day/month/year or month/day/year) |
 
 3. The step appears in **Applied steps** on the right. Edit its settings there, move it up or down, or delete it.
@@ -200,7 +205,7 @@ The Model view shows your tables as cards, with a line for each join.
 - **Tidy up:** **Model → Auto arrange** lays the tables out again.
 - **Suggestions:** below the diagram, just_bi suggests joins where column names match and one side is unique. Click **Add**, or **Add all**.
 
-Every join has a **many** side (for example, each fee row) and a **one** side (for example, each client). Filters flow from the one side to the many side. If you pick a client in a slicer, you see that client's fees.
+Every join has a **many** side (for example, each fee) and a **one** side (for example, each client). Filters flow from the one side to the many side. If you pick a client in a slicer, you see that client's fees.
 
 ### Joining on more than one column
 
@@ -216,7 +221,7 @@ The join editor shows:
 
 Use **+ Add column pair** to add another pair, and **Swap direction** if the sides are the wrong way round. If you drag a second column between two tables that are already joined, the pair is added to the existing join.
 
-In the sample, `Fees` joins `RateCard` on **Year + Practice**. The repo also includes `samples/Rota.csv` and `samples/Output.csv` so you can try a Day + Week join yourself.
+In the law firm sample, `Fees` joins `RateCard` on **Year + Practice**. The repo also includes `samples/Rota.csv` and `samples/Output.csv` so you can try a Day + Week join yourself.
 
 ---
 
@@ -366,7 +371,7 @@ You can make a tooltip show a small set of visuals instead. All of these live on
 
 Hovering that visual now shows the block. It's filtered to the item under the mouse, plus whatever the page's slicers are set to:
 
-![A block tooltip filtered to Funds](images/10-tooltip-block.png)
+![A block tooltip filtered to one category](images/10-tooltip-block.png)
 
 The sample's three blocks are already wired up:
 
@@ -436,9 +441,9 @@ For more control, use **Home → Print layout**:
 
 just_bi models the security a shared report needs. Open **Security** on the left.
 
-1. **Security column:** the column row security filters on, for example `Clients[Region]`. It must be on the "one" side of a join.
+1. **Security column:** the column row security filters on, for example `Clients[Office]`. It must be on the "one" side of a join.
 2. **Users and groups:** add people and groups, and tick who belongs where. Users and groups are shared by every report in the workspace.
-3. **Access mapping table:** which values each group may see, for example Jersey Office → Jersey.
+3. **Access mapping table:** which values each group may see, for example Kingsmere office → Kingsmere.
 4. **Roles:** each role sets:
    - **rows:** all rows, rows from the mapping table, or fixed values
    - **pages** the role can open
@@ -450,35 +455,70 @@ just_bi models the security a shared report needs. Open **Security** on the left
 
 **Test it:** pick a person in **View as** (top right) to see exactly what they would see.
 
-![Viewing as Tom: Jersey rows only, Margin hidden, no Partner pack page](images/20-view-as.png)
+![Viewing as Tom: Kingsmere rows only, Margin hidden, no Partner pack page](images/20-view-as.png)
 
-To share reports with these people, publish them to a just_bi server (see [Publishing](#13-publishing-to-a-just_bi-server)). Their roles decide which keys they get.
+To share reports with these people, publish them to a just_bi server (see [Publishing](#13-publishing-and-sharing)). Their roles decide which keys they get.
 
 ---
 
-## 13. Publishing to a just_bi server
+## 13. Publishing and sharing
 
-Publishing shares your reports securely with other people. They sign in through a web browser, on a computer or phone, and see only what their roles allow.
+Publishing shares your reports with other people. There are two ways to do it. Choose one at the top of **Publish**:
 
-### How the security works
+| | A folder | A just_bi server |
+|---|---|---|
+| What you need | Any folder people can reach: a network share, a OneDrive or SharePoint sync folder, or an intranet web folder | A small server program on any host, on HTTPS |
+| How people open it | Open `index.html` from the folder's path or address, or a report's shortcut page | Go to the server's web address |
+| Signing in | Email and a **sign-in code** you send them, or no sign-in at all | Email and a **password they choose** |
+| Extras | None. Republish to update. | Invitations, version history and rollback, a Manage page, an activity log, only each person's sections are sent |
+
+### Publish to a folder
+
+![Publishing to a folder](images/34-publish-folder.png)
+
+1. In **Publish**, choose **A folder**.
+2. Choose the folder. In the Windows app you can type a network path, such as `\\fileserver\Reports`. In the browser version, Edge or Chrome lets you pick a folder.
+3. Optionally, enter the **address people will use**. It goes into the emails you send.
+4. Choose **who can open it**:
+   - **Each person signs in.** The data is encrypted per person, exactly as on a server (see below). Everyone in **Security** with an email address gets a sign-in code when you publish. Use **Email…** to send each person their code. Codes stay the same when you republish. **New code** replaces one if it's lost or shared.
+   - **Anyone who can open the folder.** There's no sign-in, and everyone sees all the data and every page, so control access with the folder's permissions.
+5. Click **Publish to folder**.
+
+just_bi writes three things into the folder:
+
+- **`index.html`**, the contents page
+- a **shortcut page for each report**, such as `Fees-report.html`, so you can link straight to one
+- a **`files`** folder holding the data
+
+People open `index.html` (double-click it, or put its path or address in a link), sign in, and click through from there:
+
+![Signing in to a published folder](images/35-folder-sign-in.png)
+
+To update the reports, publish again. Anyone with the page open sees the new data when they reload.
+
+> SharePoint opens `.html` files as downloads when you use their *web* address. Use a OneDrive or SharePoint **synced** folder, a network share, or an intranet web server instead.
+
+### Publish to a just_bi server
+
+#### How the security works
 
 - Your app **encrypts everything before it leaves your computer**: one **dataset** file and one file per **report**.
 - Each file is split into sections:
-  - one per security value (Jersey, Guernsey…)
+  - one per security value (Kingsmere, Hollowbridge…)
   - one per restricted column (such as Cost)
   - one per report page
 - Every section has its own key.
 - Each person is given only the keys their roles allow, locked with their own password.
-- The server stores the files but **can't open them**. When someone opens a report, the server sends only the sections their keys open: Tom never receives the Guernsey rows, even encrypted.
+- The server stores the files but **can't open them**. When someone opens a report, the server sends only the sections their keys open: Tom never receives the Hollowbridge rows, even encrypted.
 - Passwords never leave the person's device, so the server can't reset one. Send a new invitation instead.
 
-### 1. Set up a server
+#### 1. Set up a server
 
 The server is one small program in the repo's `server` folder. It runs on any host, with or without Docker. `server/README.md` explains how. It needs HTTPS, except on `localhost`.
 
 On its first run it prints a **setup code**.
 
-### 2. Connect and sign in
+#### 2. Connect and sign in
 
 1. In the app, open **Publish**.
 2. Enter the server's address and click **Connect**.
@@ -486,7 +526,7 @@ On its first run it prints a **setup code**.
 
 ![The Publish section](images/28-publish.png)
 
-### 3. Invite people
+#### 3. Invite people
 
 People and their roles come from **Security**.
 
@@ -496,13 +536,13 @@ People and their roles come from **Security**.
 
 The link opens a page where they choose a password. Their browser then creates their keys.
 
-### 4. Publish
+#### 4. Publish
 
 Click **Publish changes**. Only files that changed are uploaded, and each upload uses new keys.
 
 If someone accepts an invitation after you published, they appear as **waiting for access**. Your next publish gives them their keys, or click **Give access** straight away. You can also do this from the server's **Manage** page.
 
-### What viewers see
+#### What viewers see
 
 People sign in at the server's address:
 
@@ -514,11 +554,11 @@ They see the contents page with only their own reports:
 
 Reports open full-screen, with a slim tab bar holding the home and PDF icons:
 
-![Tom's report: Jersey rows only, and Margin % blocked because Cost is hidden from his role](images/32-viewer-report.png)
+![Tom's report: Kingsmere rows only, and Margin % blocked because Cost is hidden from his role](images/32-viewer-report.png)
 
 "Remember me" keeps them signed in on that device.
 
-### Managing the server
+#### Managing the server
 
 Authors sign in to the server in a browser and click **Manage**:
 
@@ -533,7 +573,7 @@ From there you can:
 - hide a report, or hide and reorder tiles
 - read the activity log: sign-ins, opened reports, publishes
 
-### Embedding in SharePoint or a web page
+#### Embedding in SharePoint or a web page
 
 **Publish → Share and embed** gives you a link and an `<iframe>` code. They can point at the contents page, one report, or a single page.
 

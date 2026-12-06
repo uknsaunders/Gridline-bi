@@ -10,35 +10,105 @@ const page=id=>M.pages.find(p=>p.id===id);
 const selVis=()=>R.view==='report'&&R.edit?page(R.page)?.visuals.find(v=>v.id===R.editVis)||null:null;
 
 /* ================= sample project (fictional data) ================= */
-function sampleData(){let seed=7;const rnd=()=>{seed=(seed*1664525+1013904223)%4294967296;return seed/4294967296},pick=a=>a[Math.floor(rnd()*a.length)];
-  const REG=['Jersey','Guernsey','UK','Luxembourg'],SEC=['Funds','Banking','Private wealth','Real estate','Corporate'];
-  const PL=['Ashby','Belmont','Corbiere','Durrell','Elizabeth','Fauvic','Gorey','Havre','Island','Jubilee','Keppel','La Rocque','Orgueil','Noirmont','Ouaisne','Plemont','Queens','Rozel','St Aubin','Trinity','Union','Vinchelez','Westmount','Bouley','Archirondel','Greve','Portelet','Bonne Nuit','Le Hocq','Seymour','Grosnez','Sorel','Victoria','Anne Port','Ecrehous','Minquiers'],SUF=['Capital','Holdings','Trust','Partners','Group','Estates'];
-  const clients=PL.map((p,i)=>({ClientID:'C'+String(i+1).padStart(3,'0'),ClientName:p+' '+SUF[i%6],Region:REG[i<14?0:i<23?1:i<31?2:3],Sector:pick(SEC)}));
-  const services=[['S01','Fund formation','Funds',420],['S02','Fund administration','Funds',260],['S03','Corporate M&A','Corporate',450],['S04','Banking & finance','Finance',430],['S05','Trusts','Private client',330],['S06','Wills & estates','Private client',280],['S07','Property','Real estate',300],['S08','Litigation','Disputes',400]].map(([ServiceID,ServiceName,Practice,StdRate])=>({ServiceID,ServiceName,Practice,StdRate}));
+function sampleDataBike(){let seed=7;const rnd=()=>{seed=(seed*1664525+1013904223)%4294967296;return seed/4294967296},pick=a=>a[Math.floor(rnd()*a.length)];
+  /* a fictional bike retailer: every name and number here is made up */
+  const REG=['North','South','East','West'],SEG=['Retail','Club','Corporate','Rental','School'];
+  const NM=['Acorn','Bluebell','Copperfield','Driftwood','Elmstone','Foxglove','Granite','Hazel','Ironbridge','Juniper','Kestrel','Larch','Meadow','Nettle','Oakridge','Pebble','Quarry','Rowan','Saffron','Thistle','Umber','Valley','Willow','Yarrow','Amber','Birch','Cedar','Dune','Ember','Fern','Glen','Heron','Ivy','Jasper','Kite','Lark'],SUF=['Cycles','Sports','Tours','Fitness','Logistics','Studio'];
+  const customers=NM.map((p,i)=>({CustomerID:'C'+String(i+1).padStart(3,'0'),CustomerName:p+' '+SUF[i%6],Region:REG[i<14?0:i<23?1:i<31?2:3],Segment:pick(SEG)}));
+  const products=[['P01','Road bike','Road bikes',1200],['P02','Gravel bike','Road bikes',1400],['P03','Mountain bike','Mountain bikes',1500],['P04','Kids bike','Mountain bikes',350],['P05','City e-bike','E-bikes',2200],['P06','Cargo e-bike','E-bikes',3800],['P07','Helmets and lights','Accessories',90],['P08','Service plan','Servicing',180]].map(([ProductID,ProductName,Category,ListPrice])=>({ProductID,ProductName,Category,ListPrice}));
+  const sales=[],wt=customers.map(()=>0.4+rnd()*1.6);let id=1;
+  for(let m=0;m<23;m++){const y=2025+Math.floor(m/12),mo=m%12;customers.forEach((c,ci)=>{const n=Math.floor(rnd()*4);for(let k=0;k<n;k++){const p=pick(products),day=1+Math.floor(rnd()*28);
+    const units=Math.max(1,Math.round((1+rnd()*4)*wt[ci])),price=p.ListPrice*(y===2026?1.05:1)*(0.85+rnd()*0.3),amount=Math.round(units*price),cost=Math.round(amount*(0.45+rnd()*0.3));
+    sales.push({OrderID:id++,Date:`${y}-${String(mo+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`,CustomerID:c.CustomerID,ProductID:p.ProductID,Units:units,Amount:amount,Cost:cost})}})}
+  const tg={'Road bikes':[1250,1310],'Mountain bikes':[1050,1100],'E-bikes':[2900,3050],Accessories:[85,90],Servicing:[170,180]},targets=[];
+  for(const y of[2025,2026])for(const[c,r]of Object.entries(tg))targets.push({Year:y,Category:c,TargetPrice:r[y-2025]});
+  return{sales,customers,products,targets}}
+function loadSampleBike(){const d=sampleDataBike();M=blankModel();M.name='Bike shop sample';M.layout={};
+  addTable('Sales',d.sales,{src:'Sales.csv'});addTable('Customers',d.customers,{src:'Customers.csv'});addTable('Products',d.products,{src:'Products.csv'});addTable('Targets',d.targets,{src:'Targets.csv'});
+  M.rels=[{from:{table:'Sales',cols:['CustomerID']},to:{table:'Customers',cols:['CustomerID']}},{from:{table:'Sales',cols:['ProductID']},to:{table:'Products',cols:['ProductID']}},{from:{table:'Sales',cols:['Year','Category']},to:{table:'Targets',cols:['Year','Category']}}].map(normRel);ensureDateTable();M.rels=M.rels.map(normRel);
+  M.calcs=[{table:'Sales',name:'Price',expr:'DIVIDE([Amount], [Units])'},{table:'Sales',name:'Size',expr:'IF([Amount] >= 5000, "Large", "Standard")'},{table:'Sales',name:'Category',expr:'RELATED(Products[Category])'},{table:'Sales',name:'Year',expr:'YEAR([Date])'},{table:'Sales',name:'TargetSales',expr:'[Units] * RELATED(Targets[TargetPrice])'}];
+  M.measures=[['Total Sales','SUM(Sales[Amount])','money'],['Units','SUM(Sales[Units])','num'],['Avg Price','DIVIDE([Total Sales], [Units])','money'],['Sales PY','CALCULATE([Total Sales], SAMEPERIODLASTYEAR(Date[Date]))','money'],['Sales vs PY %','DIVIDE([Total Sales] - [Sales PY], [Sales PY])','pct'],['Sales YTD','CALCULATE([Total Sales], DATESYTD(Date[Date]))','money'],['Active Customers','DISTINCTCOUNT(Sales[CustomerID])','num'],['Cost','SUM(Sales[Cost])','money'],['Margin','[Total Sales] - [Cost]','money'],['Margin %','DIVIDE([Margin], [Total Sales])','pct'],['Margin Target','0.4','pct'],['Share of Sales','DIVIDE([Total Sales], CALCULATE([Total Sales], ALL(Customers)))','pct'],['Large Orders','CALCULATE(COUNTROWS(Sales), Sales[Size] = "Large")','num'],['Target Sales','SUM(Sales[TargetSales])','money']].map(([name,expr,fmt])=>({name,expr,fmt}));
+  const Y='Date[Year]',txt=(id,t,x,w)=>({id,type:'text',text:t,x,y:8,w,h:76,fmt:{textSize:14}}),card=(id,m,x,w,extra={})=>({id,type:'card',measure:m,x,y:96,w,h:110,pw:2,...extra});
+  M.pages=[
+   {id:'overview',name:'Overview',cw:1280,ch:720,fmt:{},visuals:[txt('t0','# Sales overview\nFictional bike shop sales · [Active Customers] active customers',16,560),
+    {id:'s1',type:'slicer',field:Y,style:'buttons',x:600,y:8,w:300,h:80},{id:'s2',type:'slicer',field:'Customers[Region]',style:'dropdown',x:916,y:8,w:348,h:80},
+    card('c1','Total Sales',16,302,{cmp:'Sales vs PY %'}),card('c2','Units',334,302),card('c3','Avg Price',652,302),card('c4','Margin %',970,294),
+    {id:'l1',type:'line',field:'Date[Month]',measures:['Total Sales','Sales PY'],title:'Sales by month against last year',tooltip:'tips:tb2',x:16,y:222,w:760,h:240},
+    {id:'p1',type:'pie',field:'Sales[Category]',measure:'Total Sales',title:'Sales by category',tooltip:'tips:tb1',x:792,y:222,w:472,h:240,fmt:{legendPos:'right'}},
+    {id:'k1',type:'column',field:'Customers[Region]',legend:'Sales[Category]',measures:['Total Sales'],stacked:true,sort:'value',title:'Sales by region and category',x:16,y:478,w:620,h:226},
+    {id:'b3',type:'bar',field:'Customers[Segment]',measures:['Units'],title:'Units by segment',x:652,y:478,w:612,h:226}]},
+   {id:'customers',name:'Customer detail',cw:1280,ch:720,fmt:{},visuals:[txt('t0','# Customer detail\nClick a customer name to open its profile.',16,500),
+    {id:'s1',type:'slicer',field:Y,style:'buttons',x:540,y:8,w:300,h:80},{id:'s3',type:'slicer',field:'Products[Category]',style:'dropdown',x:856,y:8,w:408,h:80},
+    {id:'t1',type:'table',cols:['Customers[CustomerName]','Customers[Region]','Customers[Segment]'],measures:['Total Sales','Units','Avg Price','Share of Sales','Margin %'],drill:'profile',tooltip:'tips:tb3',title:'Customers, largest first',x:16,y:96,w:820,h:608,fmt:{cf:'bars',cfMeasure:'Total Sales',band:true}},
+    {id:'sc',type:'scatter',field:'Customers[CustomerName]',xMeasure:'Units',yMeasure:'Total Sales',sizeMeasure:'Large Orders',tooltip:'tips:tb3',title:'Units against sales by customer',x:852,y:96,w:412,h:300},
+    {id:'tm',type:'treemap',field:'Customers[Segment]',measure:'Total Sales',title:'Sales by sector',x:852,y:412,w:412,h:292}]},
+   {id:'manager',name:'Manager pack',cw:1280,ch:900,fmt:{},visuals:[txt('t0','# Manager pack\nMargin, targets and performance',16,500),
+    {id:'s1',type:'slicer',field:'Date[Date]',style:'relative',title:'Period',x:540,y:8,w:360,h:84},
+    {id:'kp',type:'kpi',measure:'Total Sales',target:'Target Sales',trend:'Date[YearMonth]',title:'Sales against target',x:16,y:100,w:400,h:170},
+    {id:'g1',type:'gauge',measure:'Margin %',target:'Margin Target',title:'Margin',x:432,y:100,w:300,h:170,fmt:{gaugeMax:'0.6'}},
+    {id:'mc',type:'multicard',measures:['Cost','Margin','Large Orders'],x:748,y:100,w:516,h:170},
+    {id:'w1',type:'waterfall',field:'Sales[Category]',measure:'Margin',sort:'value',tooltip:'tips:tb1',title:'Margin by category',x:16,y:286,w:620,h:290},
+    {id:'cb',type:'combo',field:'Date[Quarter]',measures:['Total Sales'],lineMeasures:['Margin %'],secondary:true,title:'Sales and margin % by quarter',x:16,y:592,w:620,h:290},
+    {id:'mx',type:'matrix',field:'Products[ProductName]',legend:'Date[Year]',measures:['Total Sales','Margin %'],title:'Products by year',x:652,y:286,w:612,h:596,fmt:{cf:'scale',cfMeasure:'Total Sales'}}]},
+   {id:'tips',name:'Tooltips',hidden:true,tooltip:true,cw:1280,ch:720,fmt:{},visuals:[
+    {id:'tb1',type:'block',title:'Category detail',x:16,y:16,w:440,h:328,z:-1},{id:'tb1a',type:'card',measure:'Total Sales',cmp:'Sales vs PY %',x:28,y:56,w:200,h:96},{id:'tb1b',type:'card',measure:'Margin %',x:244,y:56,w:200,h:96},
+    {id:'tb1c',type:'bar',field:'Products[ProductName]',measures:['Total Sales'],title:'By product',x:28,y:164,w:416,h:168},
+    {id:'tb2',type:'block',title:'Month detail',x:472,y:16,w:440,h:328,z:-1},{id:'tb2a',type:'card',measure:'Total Sales',cmp:'Sales vs PY %',x:484,y:56,w:200,h:96},{id:'tb2b',type:'card',measure:'Active Customers',x:700,y:56,w:200,h:96},
+    {id:'tb2c',type:'column',field:'Customers[Region]',measures:['Total Sales'],title:'By region',x:484,y:164,w:416,h:168},
+    {id:'tb3',type:'block',title:'Customer snapshot',x:16,y:360,w:440,h:328,z:-1},{id:'tb3a',type:'card',measure:'Total Sales',x:28,y:400,w:200,h:96},{id:'tb3b',type:'card',measure:'Units',x:244,y:400,w:200,h:96},
+    {id:'tb3c',type:'line',field:'Date[Month]',measures:['Total Sales'],title:'By month',x:28,y:508,w:416,h:168}]},
+   {id:'profile',name:'Customer profile',hidden:true,cw:1280,ch:540,fmt:{},visuals:[txt('t0','# Customer profile',16,600),{id:'s1',type:'slicer',field:Y,style:'buttons',x:640,y:8,w:300,h:80},
+    card('c1','Total Sales',16,302,{cmp:'Sales vs PY %'}),card('c2','Units',334,302),card('c3','Avg Price',652,302),card('c4','Large Orders',970,294),
+    {id:'a1',type:'area',field:'Date[Month]',measures:['Total Sales','Sales PY'],title:'Sales by month against last year',x:16,y:222,w:760,h:300},
+    {id:'b1',type:'bar',field:'Products[ProductName]',measures:['Total Sales'],title:'Sales by product',x:792,y:222,w:472,h:300}]}];
+  S={col:'Customers[Region]',users:[['sophie','Sophie Clarke'],['tom','Tom Hughes'],['amy','Amy Chen'],['raj','Raj Mehta'],['marie','Marie Novak']].map(([id,name])=>({id,name})),
+    groups:['Managers','Finance','North stores','South stores','East stores','West stores'],
+    member:{sophie:new Set(['Managers']),tom:new Set(['North stores']),amy:new Set(['South stores']),raj:new Set(['Finance']),marie:new Set(['West stores','North stores'])},
+    map:{'North stores':new Set(['North']),'South stores':new Set(['South']),'East stores':new Set(['East']),'West stores':new Set(['West'])},
+    roles:[{id:'r1',name:'Full access',groups:new Set(['Managers']),rows:'all',fixed:new Set(),pages:new Set(['overview','customers','manager','profile','margin']),hidden:new Set()},
+      {id:'r2',name:'Office',groups:new Set(['North stores','South stores','East stores','West stores']),rows:'map',fixed:new Set(),pages:new Set(['overview','customers','profile']),hidden:new Set(['Sales[Cost]'])},
+      {id:'r3',name:'Finance',groups:new Set(['Finance']),rows:'all',fixed:new Set(),pages:new Set(['overview','manager','margin']),hidden:new Set(['Customers[Segment]'])}],revoked:new Set()};
+  sampleWorkspaceBike();samplePrepBike();resetView();R.order={};R.filePath=null;computeCalcs();everyPage().forEach(P=>P.visuals.forEach(v=>{v.fmt=v.fmt||{};normVis(v)}));
+  for(const p of['overview','customers','profile','margin'])R.slicers[p]={s1:{vals:new Set(['2026'])}}}
+function sampleWorkspaceBike(){M.loadedAt=new Date().toISOString();M.reports=null;M.contents=null;ensureWorkspace();const r1=curRep();r1.id=M.cur='rep_sales';r1.name='Sales report';r1.desc='Sales, units and prices by customer, category and month.';
+  const th=JSON.parse(JSON.stringify(M.theme)),pg={id:'margin',name:'Margin review',cw:1280,ch:720,fmt:{},visuals:[{id:'mt',type:'text',text:'# Margin review\nCost and margin by category · [Active Customers] active customers',x:16,y:8,w:560,h:76,fmt:{textSize:14}},
+    {id:'s1',type:'slicer',field:'Date[Year]',style:'buttons',x:600,y:8,w:300,h:80},{id:'s2',type:'slicer',field:'Sales[Category]',style:'dropdown',x:916,y:8,w:348,h:80},
+    {id:'m1',type:'card',measure:'Margin',x:16,y:96,w:410,h:110,pw:2},{id:'m2',type:'gauge',measure:'Margin %',target:'Margin Target',x:442,y:96,w:410,h:110,pw:2},{id:'m3',type:'card',measure:'Cost',x:868,y:96,w:396,h:110,pw:2},
+    {id:'m4',type:'bar',field:'Sales[Category]',measures:['Margin'],sort:'value',title:'Margin by category',x:16,y:222,w:620,h:482},
+    {id:'m5',type:'line',field:'Date[Month]',measures:['Margin %','Margin Target'],title:'Margin % by month',x:652,y:222,w:612,h:236},
+    {id:'m6',type:'table',cols:['Products[ProductName]'],measures:['Total Sales','Cost','Margin','Margin %'],title:'Margin by product',x:652,y:474,w:612,h:230,fmt:{cf:'scale',cfMeasure:'Margin %',band:true}}]};
+  M.reports.push({id:'rep_margin',name:'Margin review',desc:'Cost, margin and margin % against target, by category and product.',theme:th,pages:[pg]});
+  M.contents={title:'Sales and margin reports',sections:[{id:'sec_sales',name:'Sales',tiles:[{id:'t_sales',report:r1.id,page:'',title:'',desc:''},{id:'t_ebike',report:r1.id,page:'customers',title:'E-bike customers this year',desc:'Customer detail for e-bikes in 2026.',filters:{s1:{vals:['2026']},s3:{vals:['E-bikes']}}},{id:'t_pp',report:r1.id,page:'manager',title:'Manager pack',desc:'KPIs, targets and the sales bridge for managers.'}]},{id:'sec_fin',name:'Finance',tiles:[{id:'t_mr',report:'rep_margin',page:'',title:'',desc:''}]}]}}
+function sampleDataLaw(){let seed=11;const rnd=()=>{seed=(seed*1664525+1013904223)%4294967296;return seed/4294967296},pick=a=>a[Math.floor(rnd()*a.length)];
+  /* a fictional law firm: every name, place and number here is made up */
+  const OFF=['Kingsmere','Hollowbridge','Eastmarsh','Westhaven'],SEC=['Financial services','Technology','Retail','Healthcare','Energy'];
+  const NM=['Ashworth','Barrington','Calloway','Denholm','Ellison','Fairbairn','Garside','Hartley','Ingram','Jarvis','Kendrick','Lockwood','Marlow','Newbold','Oakley','Pemberton','Quayle','Radcliffe','Sheldon','Thornton','Underwood','Vickers','Whitmore','Yardley','Aldridge','Bramwell','Crossley','Drayton','Eastwood','Fenwick','Gilmore','Holloway','Ibbotson','Kirkby','Langley','Merriman'],SUF=['Holdings','Capital','Group','Partners','Ltd','Trust'];
+  const clients=NM.map((p,i)=>({ClientID:'C'+String(i+1).padStart(3,'0'),ClientName:p+' '+SUF[i%6],Office:OFF[i<14?0:i<23?1:i<31?2:3],Sector:pick(SEC)}));
+  const services=[['S01','Mergers & acquisitions','Corporate',450],['S02','Company secretarial','Corporate',220],['S03','Lending','Banking & finance',430],['S04','Restructuring','Banking & finance',470],['S05','Commercial property','Real estate',320],['S06','Employment advice','Employment',300],['S07','Litigation','Disputes',400],['S08','Wills & trusts','Private client',290]].map(([ServiceID,ServiceName,Practice,StdRate])=>({ServiceID,ServiceName,Practice,StdRate}));
   const fees=[],wt=clients.map(()=>0.4+rnd()*1.6);let id=1;
   for(let m=0;m<23;m++){const y=2025+Math.floor(m/12),mo=m%12;clients.forEach((c,ci)=>{const n=Math.floor(rnd()*4);for(let k=0;k<n;k++){const s=pick(services),day=1+Math.floor(rnd()*28);
-    const hrs=Math.round((2+rnd()*26)*wt[ci]*2)/2+0.5,rate=s.StdRate*(y===2026?1.07:1)*(0.85+rnd()*0.3),fee=Math.round(hrs*rate),cost=Math.round(fee*(0.45+rnd()*0.3));
+    const hrs=Math.round((2+rnd()*26)*wt[ci]*2)/2+0.5,rate=s.StdRate*(y===2026?1.06:1)*(0.85+rnd()*0.3),fee=Math.round(hrs*rate),cost=Math.round(fee*(0.45+rnd()*0.3));
     fees.push({FeeID:id++,Date:`${y}-${String(mo+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`,ClientID:c.ClientID,ServiceID:s.ServiceID,Hours:hrs,Fee:fee,Cost:cost})}})}
-  const rc={Funds:[360,385],Corporate:[440,470],Finance:[420,450],'Private client':[300,320],'Real estate':[290,310],Disputes:[390,415]},ratecard=[];
+  const rc={Corporate:[380,405],'Banking & finance':[430,460],'Real estate':[300,320],Employment:[290,305],Disputes:[390,415],'Private client':[280,300]},ratecard=[];
   for(const y of[2025,2026])for(const[p,r]of Object.entries(rc))ratecard.push({Year:y,Practice:p,TargetRate:r[y-2025]});
   return{fees,clients,services,ratecard}}
-function loadSample(){const d=sampleData();M=blankModel();M.name='Fees sample';M.layout={};
+function loadSampleLaw(){const d=sampleDataLaw();M=blankModel();M.name='Law firm sample';M.layout={};
   addTable('Fees',d.fees,{src:'Fees.csv'});addTable('Clients',d.clients,{src:'Clients.csv'});addTable('Services',d.services,{src:'Services.csv'});addTable('RateCard',d.ratecard,{src:'RateCard.csv'});
   M.rels=[{from:{table:'Fees',cols:['ClientID']},to:{table:'Clients',cols:['ClientID']}},{from:{table:'Fees',cols:['ServiceID']},to:{table:'Services',cols:['ServiceID']}},{from:{table:'Fees',cols:['Year','Practice']},to:{table:'RateCard',cols:['Year','Practice']}}].map(normRel);ensureDateTable();M.rels=M.rels.map(normRel);
   M.calcs=[{table:'Fees',name:'Rate',expr:'DIVIDE([Fee], [Hours])'},{table:'Fees',name:'Size',expr:'IF([Fee] >= 5000, "Large", "Standard")'},{table:'Fees',name:'Practice',expr:'RELATED(Services[Practice])'},{table:'Fees',name:'Year',expr:'YEAR([Date])'},{table:'Fees',name:'RateCardFee',expr:'[Hours] * RELATED(RateCard[TargetRate])'}];
   M.measures=[['Total Fees','SUM(Fees[Fee])','money'],['Hours','SUM(Fees[Hours])','num'],['Avg Rate','DIVIDE([Total Fees], [Hours])','money'],['Fees PY','CALCULATE([Total Fees], SAMEPERIODLASTYEAR(Date[Date]))','money'],['Fees vs PY %','DIVIDE([Total Fees] - [Fees PY], [Fees PY])','pct'],['Fees YTD','CALCULATE([Total Fees], DATESYTD(Date[Date]))','money'],['Active Clients','DISTINCTCOUNT(Fees[ClientID])','num'],['Cost','SUM(Fees[Cost])','money'],['Margin','[Total Fees] - [Cost]','money'],['Margin %','DIVIDE([Margin], [Total Fees])','pct'],['Margin Target','0.4','pct'],['Share of Fees','DIVIDE([Total Fees], CALCULATE([Total Fees], ALL(Clients)))','pct'],['Large Matters','CALCULATE(COUNTROWS(Fees), Fees[Size] = "Large")','num'],['Rate Card Fees','SUM(Fees[RateCardFee])','money']].map(([name,expr,fmt])=>({name,expr,fmt}));
   const Y='Date[Year]',txt=(id,t,x,w)=>({id,type:'text',text:t,x,y:8,w,h:76,fmt:{textSize:14}}),card=(id,m,x,w,extra={})=>({id,type:'card',measure:m,x,y:96,w,h:110,pw:2,...extra});
   M.pages=[
-   {id:'overview',name:'Overview',cw:1280,ch:720,fmt:{},visuals:[txt('t0','# Fees overview\nFictional law-firm fees · [Active Clients] active clients',16,560),
-    {id:'s1',type:'slicer',field:Y,style:'buttons',x:600,y:8,w:300,h:80},{id:'s2',type:'slicer',field:'Clients[Region]',style:'dropdown',x:916,y:8,w:348,h:80},
+   {id:'overview',name:'Overview',cw:1280,ch:720,fmt:{},visuals:[txt('t0','# Fees overview\nFictional law firm fees · [Active Clients] active clients',16,560),
+    {id:'s1',type:'slicer',field:Y,style:'buttons',x:600,y:8,w:300,h:80},{id:'s2',type:'slicer',field:'Clients[Office]',style:'dropdown',x:916,y:8,w:348,h:80},
     card('c1','Total Fees',16,302,{cmp:'Fees vs PY %'}),card('c2','Hours',334,302),card('c3','Avg Rate',652,302),card('c4','Margin %',970,294),
     {id:'l1',type:'line',field:'Date[Month]',measures:['Total Fees','Fees PY'],title:'Fees by month against last year',tooltip:'tips:tb2',x:16,y:222,w:760,h:240},
     {id:'p1',type:'pie',field:'Fees[Practice]',measure:'Total Fees',title:'Fees by practice',tooltip:'tips:tb1',x:792,y:222,w:472,h:240,fmt:{legendPos:'right'}},
-    {id:'k1',type:'column',field:'Clients[Region]',legend:'Fees[Practice]',measures:['Total Fees'],stacked:true,sort:'value',title:'Fees by region and practice',x:16,y:478,w:620,h:226},
+    {id:'k1',type:'column',field:'Clients[Office]',legend:'Fees[Practice]',measures:['Total Fees'],stacked:true,sort:'value',title:'Fees by office and practice',x:16,y:478,w:620,h:226},
     {id:'b3',type:'bar',field:'Clients[Sector]',measures:['Hours'],title:'Hours by sector',x:652,y:478,w:612,h:226}]},
    {id:'clients',name:'Client detail',cw:1280,ch:720,fmt:{},visuals:[txt('t0','# Client detail\nClick a client name to open its profile.',16,500),
     {id:'s1',type:'slicer',field:Y,style:'buttons',x:540,y:8,w:300,h:80},{id:'s3',type:'slicer',field:'Services[Practice]',style:'dropdown',x:856,y:8,w:408,h:80},
-    {id:'t1',type:'table',cols:['Clients[ClientName]','Clients[Region]','Clients[Sector]'],measures:['Total Fees','Hours','Avg Rate','Share of Fees','Margin %'],drill:'profile',tooltip:'tips:tb3',title:'Clients, largest first',x:16,y:96,w:820,h:608,fmt:{cf:'bars',cfMeasure:'Total Fees',band:true}},
+    {id:'t1',type:'table',cols:['Clients[ClientName]','Clients[Office]','Clients[Sector]'],measures:['Total Fees','Hours','Avg Rate','Share of Fees','Margin %'],drill:'profile',tooltip:'tips:tb3',title:'Clients, largest first',x:16,y:96,w:820,h:608,fmt:{cf:'bars',cfMeasure:'Total Fees',band:true}},
     {id:'sc',type:'scatter',field:'Clients[ClientName]',xMeasure:'Hours',yMeasure:'Total Fees',sizeMeasure:'Large Matters',tooltip:'tips:tb3',title:'Hours against fees by client',x:852,y:96,w:412,h:300},
     {id:'tm',type:'treemap',field:'Clients[Sector]',measure:'Total Fees',title:'Fees by sector',x:852,y:412,w:412,h:292}]},
    {id:'partner',name:'Partner pack',cw:1280,ch:900,fmt:{},visuals:[txt('t0','# Partner pack\nMargin, rate card and performance',16,500),
@@ -53,23 +123,23 @@ function loadSample(){const d=sampleData();M=blankModel();M.name='Fees sample';M
     {id:'tb1',type:'block',title:'Practice detail',x:16,y:16,w:440,h:328,z:-1},{id:'tb1a',type:'card',measure:'Total Fees',cmp:'Fees vs PY %',x:28,y:56,w:200,h:96},{id:'tb1b',type:'card',measure:'Margin %',x:244,y:56,w:200,h:96},
     {id:'tb1c',type:'bar',field:'Services[ServiceName]',measures:['Total Fees'],title:'By service',x:28,y:164,w:416,h:168},
     {id:'tb2',type:'block',title:'Month detail',x:472,y:16,w:440,h:328,z:-1},{id:'tb2a',type:'card',measure:'Total Fees',cmp:'Fees vs PY %',x:484,y:56,w:200,h:96},{id:'tb2b',type:'card',measure:'Active Clients',x:700,y:56,w:200,h:96},
-    {id:'tb2c',type:'column',field:'Clients[Region]',measures:['Total Fees'],title:'By region',x:484,y:164,w:416,h:168},
+    {id:'tb2c',type:'column',field:'Clients[Office]',measures:['Total Fees'],title:'By office',x:484,y:164,w:416,h:168},
     {id:'tb3',type:'block',title:'Client snapshot',x:16,y:360,w:440,h:328,z:-1},{id:'tb3a',type:'card',measure:'Total Fees',x:28,y:400,w:200,h:96},{id:'tb3b',type:'card',measure:'Hours',x:244,y:400,w:200,h:96},
     {id:'tb3c',type:'line',field:'Date[Month]',measures:['Total Fees'],title:'By month',x:28,y:508,w:416,h:168}]},
    {id:'profile',name:'Client profile',hidden:true,cw:1280,ch:540,fmt:{},visuals:[txt('t0','# Client profile',16,600),{id:'s1',type:'slicer',field:Y,style:'buttons',x:640,y:8,w:300,h:80},
     card('c1','Total Fees',16,302,{cmp:'Fees vs PY %'}),card('c2','Hours',334,302),card('c3','Avg Rate',652,302),card('c4','Large Matters',970,294),
     {id:'a1',type:'area',field:'Date[Month]',measures:['Total Fees','Fees PY'],title:'Fees by month against last year',x:16,y:222,w:760,h:300},
     {id:'b1',type:'bar',field:'Services[ServiceName]',measures:['Total Fees'],title:'Fees by service',x:792,y:222,w:472,h:300}]}];
-  S={col:'Clients[Region]',users:[['sophie','Sophie Le Brun'],['tom','Tom Renouf'],['amy','Amy Ozanne'],['raj','Raj Patel'],['marie','Marie Dupont']].map(([id,name])=>({id,name})),
-    groups:['Partners','Finance','Jersey Office','Guernsey Office','UK Office','Luxembourg Office'],
-    member:{sophie:new Set(['Partners']),tom:new Set(['Jersey Office']),amy:new Set(['Guernsey Office']),raj:new Set(['Finance']),marie:new Set(['Luxembourg Office','Jersey Office'])},
-    map:{'Jersey Office':new Set(['Jersey']),'Guernsey Office':new Set(['Guernsey']),'UK Office':new Set(['UK']),'Luxembourg Office':new Set(['Luxembourg'])},
+  S={col:'Clients[Office]',users:[['sophie','Sophie Clarke'],['tom','Tom Hughes'],['amy','Amy Walsh'],['raj','Raj Mehta'],['marie','Marie Collins']].map(([id,name])=>({id,name})),
+    groups:['Partners','Finance','Kingsmere office','Hollowbridge office','Eastmarsh office','Westhaven office'],
+    member:{sophie:new Set(['Partners']),tom:new Set(['Kingsmere office']),amy:new Set(['Hollowbridge office']),raj:new Set(['Finance']),marie:new Set(['Westhaven office','Kingsmere office'])},
+    map:{'Kingsmere office':new Set(['Kingsmere']),'Hollowbridge office':new Set(['Hollowbridge']),'Eastmarsh office':new Set(['Eastmarsh']),'Westhaven office':new Set(['Westhaven'])},
     roles:[{id:'r1',name:'Full access',groups:new Set(['Partners']),rows:'all',fixed:new Set(),pages:new Set(['overview','clients','partner','profile','margin']),hidden:new Set()},
-      {id:'r2',name:'Office',groups:new Set(['Jersey Office','Guernsey Office','UK Office','Luxembourg Office']),rows:'map',fixed:new Set(),pages:new Set(['overview','clients','profile']),hidden:new Set(['Fees[Cost]'])},
+      {id:'r2',name:'Office',groups:new Set(['Kingsmere office','Hollowbridge office','Eastmarsh office','Westhaven office']),rows:'map',fixed:new Set(),pages:new Set(['overview','clients','profile']),hidden:new Set(['Fees[Cost]'])},
       {id:'r3',name:'Finance',groups:new Set(['Finance']),rows:'all',fixed:new Set(),pages:new Set(['overview','partner','margin']),hidden:new Set(['Clients[Sector]'])}],revoked:new Set()};
-  sampleWorkspace();samplePrep();resetView();R.order={};R.filePath=null;computeCalcs();everyPage().forEach(P=>P.visuals.forEach(v=>{v.fmt=v.fmt||{};normVis(v)}));
+  sampleWorkspaceLaw();samplePrepLaw();resetView();R.order={};R.filePath=null;computeCalcs();everyPage().forEach(P=>P.visuals.forEach(v=>{v.fmt=v.fmt||{};normVis(v)}));
   for(const p of['overview','clients','profile','margin'])R.slicers[p]={s1:{vals:new Set(['2026'])}}}
-function sampleWorkspace(){M.loadedAt=new Date().toISOString();M.reports=null;M.contents=null;ensureWorkspace();const r1=curRep();r1.id=M.cur='rep_fees';r1.name='Fees report';r1.desc='Fees, hours and rates by client, practice and month.';
+function sampleWorkspaceLaw(){M.loadedAt=new Date().toISOString();M.reports=null;M.contents=null;ensureWorkspace();const r1=curRep();r1.id=M.cur='rep_fees';r1.name='Fees report';r1.desc='Fees, hours and rates by client, practice and month.';
   const th=JSON.parse(JSON.stringify(M.theme)),pg={id:'margin',name:'Margin review',cw:1280,ch:720,fmt:{},visuals:[{id:'mt',type:'text',text:'# Margin review\nCost and margin by practice · [Active Clients] active clients',x:16,y:8,w:560,h:76,fmt:{textSize:14}},
     {id:'s1',type:'slicer',field:'Date[Year]',style:'buttons',x:600,y:8,w:300,h:80},{id:'s2',type:'slicer',field:'Fees[Practice]',style:'dropdown',x:916,y:8,w:348,h:80},
     {id:'m1',type:'card',measure:'Margin',x:16,y:96,w:410,h:110,pw:2},{id:'m2',type:'gauge',measure:'Margin %',target:'Margin Target',x:442,y:96,w:410,h:110,pw:2},{id:'m3',type:'card',measure:'Cost',x:868,y:96,w:396,h:110,pw:2},
@@ -77,7 +147,8 @@ function sampleWorkspace(){M.loadedAt=new Date().toISOString();M.reports=null;M.
     {id:'m5',type:'line',field:'Date[Month]',measures:['Margin %','Margin Target'],title:'Margin % by month',x:652,y:222,w:612,h:236},
     {id:'m6',type:'table',cols:['Services[ServiceName]'],measures:['Total Fees','Cost','Margin','Margin %'],title:'Margin by service',x:652,y:474,w:612,h:230,fmt:{cf:'scale',cfMeasure:'Margin %',band:true}}]};
   M.reports.push({id:'rep_margin',name:'Margin review',desc:'Cost, margin and margin % against target, by practice and service.',theme:th,pages:[pg]});
-  M.contents={title:'Fees and margin reports',sections:[{id:'sec_fees',name:'Fees',tiles:[{id:'t_fees',report:r1.id,page:'',title:'',desc:''},{id:'t_fund',report:r1.id,page:'clients',title:'Funds clients this year',desc:'Client detail for the Funds practice in 2026.',filters:{s1:{vals:['2026']},s3:{vals:['Funds']}}},{id:'t_pp',report:r1.id,page:'partner',title:'Partner pack',desc:'KPIs, rate card and the fee bridge for partners.'}]},{id:'sec_fin',name:'Finance',tiles:[{id:'t_mr',report:'rep_margin',page:'',title:'',desc:''}]}]}}
+  M.contents={title:'Fees and margin reports',sections:[{id:'sec_fees',name:'Fees',tiles:[{id:'t_fees',report:r1.id,page:'',title:'',desc:''},{id:'t_corp',report:r1.id,page:'clients',title:'Corporate clients this year',desc:'Client detail for the Corporate practice in 2026.',filters:{s1:{vals:['2026']},s3:{vals:['Corporate']}}},{id:'t_pp',report:r1.id,page:'partner',title:'Partner pack',desc:'KPIs, rate card and the fee bridge for partners.'}]},{id:'sec_fin',name:'Finance',tiles:[{id:'t_mr',report:'rep_margin',page:'',title:'',desc:''}]}]}}
+function loadSample(kind){(kind==='bike'?loadSampleBike:loadSampleLaw)()}
 function normVis(v){const ms=M.measures.map(m=>m.name),m0=ms[0]||'',cols=allCols(),c0=cols.find(c=>!/(ID|Id|_id|Key)\]$/.test(c)&&!/^Date\[/.test(c))||cols[0]||'',date=cols.includes('Date[Month]')?'Date[Month]':c0;
   if(['card','gauge','kpi','pie','treemap','funnel','waterfall'].includes(v.type)&&!v.measure)v.measure=(v.measures||[])[0]||m0;
   if(['bar','column','line','area','combo','multicard','matrix','table'].includes(v.type)&&!(v.measures||[]).length)v.measures=[v.measure||m0].filter(Boolean);
@@ -242,7 +313,7 @@ function ribbonCmds(){const v=selVis(),au=A.author,B=(c,l,ic,o={})=>`<button cla
   G=(label,inner)=>`<div class="rg"><div class="rgb">${inner}</div><div class="rgl">${label}</div></div>`,vis=(...ts)=>ts.map(t=>B('add:'+t,(VTYPES.find(x=>x[0]===t)||['',t])[1],t,{dis:!au})).join(''),
   web=B('mode:web','Web','web',{on:R.mode==='web'})+B('mode:print','Print layout','paper',{on:R.mode==='print'});
   switch(R.rtab){
-    case'File':return G('Project',B('new','New','new')+B('open','Open…','open')+B('save','Save','save',{tip:'Save (Ctrl+S)'})+B('saveas','Save as…','saveas'))+G('Data',B('import','Import CSV…','import')+B('sample','Sample project','sample'))+G('Output',B('print','Print…','print')+(NATIVE?B('pdf','Export PDF','pdf'):'')+B('webpage','Export web page…','globe',{tip:'Save a standalone web page of the report for the person in View as'}));
+    case'File':return G('Project',B('new','New','new')+B('open','Open…','open')+B('save','Save','save',{tip:'Save (Ctrl+S)'})+B('saveas','Save as…','saveas'))+G('Data',B('import','Import CSV…','import'))+G('Samples',B('sample','Law firm sample','sample',{tip:'A fictional law firm: fees, clients, offices and a rate card'})+B('sample2','Bike shop sample','sample',{tip:'A fictional bike shop: sales, customers, regions and targets'}))+G('Output',B('print','Print…','print')+(NATIVE?B('pdf','Export PDF','pdf'):'')+B('webpage','Export web page…','globe',{tip:'Save a standalone web page of the report for the person in View as'}));
     case'Contents':return G('Contents',B('home','Contents page','home',{on:R.view==='contents'&&!R.cedit})+B('cedit','Edit contents','edit',{on:!!R.cedit,dis:!au}))+G('Reports',B('newrep','New report','addrep',{dis:!au})+B('duprep','Duplicate report','dup',{dis:!au,tip:'Copy the current report: '+(curRep()?.name||'')}))+G('Tiles',B('newsec','New section','addsec',{dis:!au})+B('addlink','Add link','link',{dis:!au,tip:'Add a tile that opens the current report page with its current filters'}));
     case'Data':return dataCmds(B,G,au);
     case'Home':return G('History',B('undo','Undo','undo',{dis:!undoS.length,tip:'Undo (Ctrl+Z)'})+B('redo','Redo','redo',{dis:!redoS.length,tip:'Redo (Ctrl+Y)'}))+G('Report',B('edit','Edit report','edit',{on:R.edit,dis:!au})+B('resetf','Reset filters','reset',{dis:!anyFilters()})+B('navedit','Page order','order',{on:R.navEdit}))+G('Mode',web)+G('Share',B('pubview','Published view','present',{tip:'Show only the page and its tabs, like the published web page (Esc to leave)'}))+G('Pages',B('addpage','New page','addpage',{dis:!au})+B('pgdup','Duplicate page','dup',{dis:!au}))+G('Workspace',B('home','Contents','home')+B('newrep','New report','addrep',{dis:!au})+B('addlink','Add to contents','link',{dis:!au,tip:'Add a tile that opens this page with its current filters'}));
@@ -320,7 +391,7 @@ function bodyClasses(){const b=document.body;b.classList.toggle('editing',R.view
 function render(keep){syncRep();memo=new Map();relIdx=new Map();A=accessFor(viewer);charts=[];hideTip();if(R.pub)R.edit=false;bodyClasses();if(R.mode!=='print'||R.view!=='report')$('#pagesize').textContent='';
   const ae=document.activeElement,fid=ae&&ae.id&&ae!==document.body&&$('#app').contains(ae)?ae.id:null;let selr=null;try{if(fid&&typeof ae.selectionStart==='number')selr=[ae.selectionStart,ae.selectionEnd]}catch(_){}
   const work=$('#work'),pane=$('#pane'),st={w:[work.scrollLeft,work.scrollTop],p:pane.scrollTop,m:[$('.mdwrap')?.scrollLeft||0,$('.mdwrap')?.scrollTop||0]};
-  let h='';if(R.ask)h+=`<div class="doc ask"><b>${R.ask==='new'?'Start a new, empty project?':'Load the sample project?'}</b> This replaces what’s open now. Save first if you want to keep it. <span class="row" style="margin-top:8px"><button class="btn sm warn" data-a="askyes">Replace</button><button class="btn sm" data-a="askno">Cancel</button></span></div>`;
+  let h='';if(R.ask)h+=`<div class="doc ask"><b>${R.ask==='new'?'Start a new, empty project?':R.ask==='sample2'?'Load the bike shop sample?':'Load the law firm sample?'}</b> This replaces what’s open now. Save first if you want to keep it. <span class="row" style="margin-top:8px"><button class="btn sm warn" data-a="askyes">Replace</button><button class="btn sm" data-a="askno">Cancel</button></span></div>`;
   try{h+=window.SRV&&SRV_VIEWS.includes(R.view)?srvRender():R.view==='report'?renderReport():R.view==='contents'?renderContents():R.view==='data'?renderData():R.view==='model'?renderModel():R.view==='security'?renderSecurity():renderPublish()}catch(e){console.error(e);h+=`<div class="doc"><div class="banner warn">Something went wrong: ${esc(e.message)}</div></div>`}
   work.className='work v-'+R.view+(R.view==='report'&&R.mode==='print'?' printing':'');work.innerHTML=h;let ph='';try{ph=renderPane()}catch(e){console.error(e);ph=errBox(e.message)}pane.innerHTML=ph;pane.hidden=!ph;
   renderChrome();scaleCanvas();scaleSheets();drawCharts();updZoom();syncHash();if(R.view==='report'&&!R.edit&&!A.none)pushRecent(M.cur,R.page);
@@ -345,7 +416,7 @@ function runCmd(c){const P=page(R.page),v=selVis();
   if(contentsCmd(c)){render();return}
   if(dataCmd(c))return;
   switch(c){
-    case'new':R.ask='new';break;case'sample':R.ask='sample';break;case'open':openProjectDialog();return;case'save':saveProject(false);return;case'saveas':saveProject(true);return;
+    case'new':R.ask='new';break;case'sample':R.ask='sample';break;case'sample2':R.ask='sample2';break;case'open':openProjectDialog();return;case'save':saveProject(false);return;case'saveas':saveProject(true);return;
     case'import':importDialog();return;case'print':doPrint();return;case'pdf':exportPDF();return;case'undo':undo();return;case'redo':redo();return;
     case'edit':setView('report');R.mode='web';R.edit=!R.edit;R.editVis=null;R.navEdit=false;break;
     case'resetf':R.slicers={};R.sel={};R.dd=null;dirty();break;
@@ -366,7 +437,7 @@ function runCmd(c){const P=page(R.page),v=selVis();
     case'snap':R.snap=!R.snap;break;case'panetog':R.showPane=!R.showPane;break;case'phone':R.phone=!R.phone;if(R.phone)R.edit=false;setView('report');break;
     case'adduser':case'addgroup':setView('security');render();setTimeout(()=>$(c==='adduser'?'#newUser':'#newGroup')?.focus(),30);return;
     case'addrole':pushUndo();S.roles.push({id:uid('r'),name:'New role',groups:new Set(),rows:S.col?'fixed':'all',fixed:new Set(),pages:new Set(everyPage().map(p=>p.id)),hidden:new Set()});setView('security');dirty();break;
-    case'publish':setView('publish');if(PUB.me&&PUB.priv)doPublish();break;
+    case'publish':setView('publish');if(M.publish?.target==='folder')doFolderPublish();else if(PUB.me&&PUB.priv)doPublish();break;
     case'pubview':setView('report');R.mode='web';R.edit=false;R.editVis=null;R.pub=true;R.vmenu=null;break;
     case'webpage':exportWebPage();return;
     case'tippage':{if(!A.author)return;pushUndo();const had=!!tooltipPage(false),tp=tooltipPage(true);if(!had){const b=addVisual(tp,'block');b.title='Block 1';R.editVis=b.id}setView('report');R.mode='web';R.edit=true;R.pub=false;R.page=tp.id;dirty();break}}
@@ -421,7 +492,7 @@ document.addEventListener('click',e=>{
     case'pgdel':R.pageAsk=true;break;case'pgdel0':R.pageAsk=false;break;
     case'pgdel2':{if(M.pages.length<2){toast('A report needs at least one page');undoS.pop();R.pageAsk=false;break}M.pages=M.pages.filter(p=>p!==P);S.roles.forEach(r=>r.pages.delete(P.id));M.pages.forEach(p=>p.visuals.forEach(v=>{if(v.drill===P.id)v.drill=''}));R.pageAsk=false;R.page=M.pages[0]?.id;R.editVis=null;break}
     case'ask':R.ask=d.v;break;case'askno':R.ask=null;break;
-    case'askyes':{const w=R.ask;R.ask=null;if(w==='sample')loadSample();else{M=blankModel();ensureWorkspace();prepFrom({});S=blankSec();resetView();R.order={};R.filePath=null}setView(w==='sample'?'contents':'data');dirty();break}
+    case'askyes':{const w=R.ask;R.ask=null;if(w==='sample'||w==='sample2')loadSample(w==='sample2'?'bike':'law');else{M=blankModel();ensureWorkspace();prepFrom({});S=blankSec();resetView();R.order={};R.filePath=null}setView(w==='sample'||w==='sample2'?'contents':'data');dirty();break}
     case'relsel':{const r=M.rels.find(x=>x.id===d.id);if(r){R.relEdit=JSON.parse(JSON.stringify(r));setView('model');render(true);setTimeout(()=>$('#relpanel')?.scrollIntoView({block:'nearest',behavior:'smooth'}),30);return}break}
     case'reswap':if(R.relEdit)R.relEdit={...R.relEdit,from:R.relEdit.to,to:R.relEdit.from};break;
     case'readd':if(R.relEdit){const F=M.tables[R.relEdit.from.table],T=M.tables[R.relEdit.to.table];R.relEdit.from.cols.push(F.cols.find(c=>!R.relEdit.from.cols.includes(c.name))?.name||F.cols[0].name);R.relEdit.to.cols.push(T.cols.find(c=>!R.relEdit.to.cols.includes(c.name))?.name||T.cols[0].name)}break;
@@ -536,7 +607,7 @@ if(NATIVE){NATIVE.onMenu(c=>{if(c==='undo'||c==='redo'){if(inField(document.acti
   NATIVE.onOpenPath(o=>openProjectText(o.text,o.path,o.path))}
 
 /* ================= start ================= */
-(async()=>{if(window.JUSTBI_SERVER){ro.observe($('#work'));return srvBoot()}
+(async()=>{if(window.JUSTBI_SERVER||window.JUSTBI_FOLDER){ro.observe($('#work'));return srvBoot()}
   if(window.JUSTBI_PUBLISHED){try{const o=JSON.parse($('#justbi-project').textContent);fromJSON(o);const pv=o.published?.viewer;viewer=pv&&pv!=='author'&&S.users.some(u=>u.id===pv)?pv:'author'}catch(e){console.error(e);M=blankModel();S=blankSec();resetView()}R.pub=true;R.locked=true;R.view=CW().sections.reduce((n,s)=>n+s.tiles.filter(t=>t.ok&&!t.hidden).length,0)>1?'contents':'report';if(location.hash)applyHash();render();ro.observe($('#work'));return}
   let o=null;try{const s=await kv('project');if(s)o=JSON.parse(s)}catch(e){}
   try{if(o){fromJSON(o);setStatus('Restored your last session')}else loadSample()}catch(e){console.error(e);loadSample()}setView('contents');if(location.hash&&location.hash!=='#/')applyHash();render();ro.observe($('#work'))})();

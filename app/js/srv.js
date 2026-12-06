@@ -11,8 +11,24 @@ const sapi=(p,m,b,bin)=>srvApi('',window.SRV.token,p,m,b,bin);
 /* keep the unlocked private key on this device (as a non-exportable key) when "remember me" is ticked */
 async function keyStore(k,v){try{return await kv(k,v)}catch(e){return null}}
 
+/* ---------- reports published to a folder (no server): files/*.js call JB_FOLDER(...) ---------- */
+const FOLDER={got:{},wait:{}};
+window.JB_FOLDER=o=>{const k=o.kind==='file'?o.id:o.kind;FOLDER.got[k]=o;const w=FOLDER.wait[k];if(w){delete FOLDER.wait[k];w(o)}};
+function folderLoad(name){if(FOLDER.got[name])return Promise.resolve(FOLDER.got[name]);
+  return new Promise((ok,no)=>{const sc=document.createElement('script');FOLDER.wait[name]=ok;sc.src='files/'+encodeURIComponent(name)+'.js?v='+Date.now();
+    sc.onerror=()=>{delete FOLDER.wait[name];no(Error(`Couldn’t find files/${name}.js next to this page. Was the folder moved or only partly copied?`))};document.head.appendChild(sc)})}
+const fkey=()=>'justbi.folder.'+(SRV.contentsAll?.wsid||'x');
+async function folderBoot(){window.SRV={folder:true,token:null,me:null,priv:null,contents:null,ds:null,reps:{},access:null,msg:''};document.body.classList.add('srvmode');
+  M=blankModel();ensureWorkspace();S=blankSec();resetView();R.pub=true;R.locked=true;
+  try{SRV.contentsAll=await folderLoad('contents')}catch(e){SRV.msg=e.message;R.view='signin';SRV.broken=true;return render()}
+  if(SRV.contentsAll.plain){SRV.me={id:'*',name:'',role:'viewer'};SRV.priv='plain';return srvHome()}
+  try{const rem=JSON.parse(localStorage.getItem(fkey())||'null');if(rem){const k=await keyStore('fpriv:'+SRV.contentsAll.wsid+':'+rem.id);if(k){SRV.me=rem;SRV.priv=k;return srvHome()}}}catch(e){}
+  R.view='signin';render()}
+function folderContents(){const c=SRV.contentsAll,me=SRV.me.id;return{...c,sections:c.sections.map(s=>({...s,tiles:s.tiles.filter(t=>c.plain||(!t.hidden&&(t.users||[]).includes(me))).map(({users,...t})=>({...t,ok:true}))})).filter(s=>s.tiles.length)}}
+async function srvBytes(id){if(SRV.folder){const o=await folderLoad(id);return JBC.unb64(o.b64)}return sapi('/api/files/'+id+'/mine','GET',undefined,true)}
+
 /* ---------- start ---------- */
-async function srvBoot(){window.SRV={token:null,me:null,priv:null,contents:null,ds:null,reps:{},access:null,msg:''};document.body.classList.add('srvmode');
+async function srvBoot(){if(window.JUSTBI_FOLDER)return folderBoot();window.SRV={token:null,me:null,priv:null,contents:null,ds:null,reps:{},access:null,msg:''};document.body.classList.add('srvmode');
   if(new URLSearchParams(location.search).has('embed'))document.body.classList.add('embed');
   M=blankModel();ensureWorkspace();S=blankSec();resetView();R.pub=true;R.locked=true;
   let m;if(m=/^\/setup\/([\w-]+)$/.exec(location.pathname)){SRV.setupToken=m[1];R.view='srvsetup';return render()}
@@ -23,21 +39,23 @@ async function srvBoot(){window.SRV={token:null,me:null,priv:null,contents:null,
 async function srvSignedIn(r,pw,remember,priv){SRV.token=r.token;SRV.me=r.me;SRV.priv=priv||await JBC.unlock(pw,r.me.saltEnc,r.me.encPriv);
   (remember?localStorage:sessionStorage).setItem('justbi.token',r.token);if(remember)await keyStore('priv:'+r.me.id,SRV.priv);
   if(location.pathname!=='/'){history.replaceState(null,'','/'+location.search+location.hash)}SRV.msg='';return srvHome()}
-async function srvHome(){try{SRV.contents=await sapi('/api/contents')}catch(e){if(e.status===401)return srvSignOut();SRV.contents={title:'Reports',sections:[]};SRV.msg=e.message}
+async function srvHome(){if(SRV.folder){SRV.contents=folderContents();const h=location.hash;if(/^#\/r\//.test(h)){lastHash=null;return srvRoute(h)}R.view='contents';return render()}
+  try{SRV.contents=await sapi('/api/contents')}catch(e){if(e.status===401)return srvSignOut();SRV.contents={title:'Reports',sections:[]};SRV.msg=e.message}
   const h=location.hash;if(/^#\/r\//.test(h)){lastHash=null;return srvRoute(h)}if(h==='#/manage'&&SRV.me.role==='author')return srvManage();R.view='contents';render()}
-async function srvSignOut(){localStorage.removeItem('justbi.token');sessionStorage.removeItem('justbi.token');if(SRV.me)await keyStore('priv:'+SRV.me.id,null);
+async function srvSignOut(){if(SRV.folder){if(SRV.contentsAll?.plain)return;localStorage.removeItem(fkey());if(SRV.me)await keyStore('fpriv:'+SRV.contentsAll.wsid+':'+SRV.me.id,null);Object.assign(SRV,{me:null,priv:null,contents:null,ds:null,reps:{},access:null});M=blankModel();ensureWorkspace();R.view='signin';try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}return render()}
+  localStorage.removeItem('justbi.token');sessionStorage.removeItem('justbi.token');if(SRV.me)await keyStore('priv:'+SRV.me.id,null);
   Object.assign(SRV,{token:null,me:null,priv:null,contents:null,ds:null,reps:{},access:null,unlockOnly:false});M=blankModel();ensureWorkspace();R.view='signin';try{history.replaceState(null,'','/'+location.search)}catch(e){}render()}
 
 /* ---------- opening a report ---------- */
-function assemble(o){const m=o.sections.m,tables={},have=new Set(Object.keys(o.sections));
+function assemble(o){const m=o.sections.m;if(!m)throw Object.assign(Error('no access'),{status:403});const tables={},have=new Set(Object.keys(o.sections));
   for(const t of m.tables)tables[t.name]={name:t.name,cols:t.cols.map(c=>({...c})),rows:[],auto:!!t.auto,src:''};
   for(const X of m.rowsecs){const sec=o.sections[X];if(!sec)continue;for(const[T,rows]of Object.entries(sec)){if(!tables[T])continue;
     for(const[cid,[t,c,x]]of Object.entries(m.colsecs))if(x===X&&t===T&&o.sections[cid]){const vals=o.sections[cid];rows.forEach((r,i)=>{r[c]=vals[i]})}
     for(const r of rows)tables[T].rows.push(r)}}
   const hidden=new Set(m.restricted.filter(k=>!Object.entries(m.colsecs).some(([cid,[t,c]])=>`${t}[${c}]`===k&&have.has(cid))));
   return{m,tables,hidden}}
-async function srvDataset(){const id=SRV.contents.dataset;if(SRV.ds?.id===id)return SRV.ds;const b=await sapi('/api/files/'+id+'/mine','GET',undefined,true);SRV.ds={id,...assemble(await JBC.open(b,SRV.me.id,SRV.priv))};return SRV.ds}
-async function srvReport(rid){if(SRV.reps[rid])return SRV.reps[rid];const b=await sapi('/api/files/rp_'+rid+'/mine','GET',undefined,true),o=await JBC.open(b,SRV.me.id,SRV.priv),r=o.sections.r;
+async function srvDataset(){const id=SRV.contents.dataset;if(SRV.ds?.id===id)return SRV.ds;const b=await srvBytes(id);SRV.ds={id,...assemble(await JBC.open(b,SRV.me.id,SRV.priv))};return SRV.ds}
+async function srvReport(rid){if(SRV.reps[rid])return SRV.reps[rid];const b=await srvBytes('rp_'+rid),o=await JBC.open(b,SRV.me.id,SRV.priv),r=o.sections.r;if(!r)throw Object.assign(Error('no access'),{status:403});
   const pages=r.pages.map(id=>o.sections[id]).filter(Boolean);return SRV.reps[rid]={id:rid,name:r.name,desc:r.desc||'',theme:r.theme,pages}}
 async function srvOpenReport(rid,pid,filters){if(!SRV.priv)return;showBusy('Opening report…');
   try{const ds=await srvDataset(),rep=await srvReport(rid),m=ds.m;
@@ -47,18 +65,19 @@ async function srvOpenReport(rid,pid,filters){if(!SRV.priv)return;showBusy('Open
       SRV.access={author:false,rows:null,pages:new Set(rep.pages.map(p=>p.id)),hidden:ds.hidden,roles:[]};computeCalcs();R.sel={};R.drill=null;R.dd=null}
     R.page=pid&&rep.pages.some(p=>p.id===pid)?pid:(rep.pages.find(p=>!p.hidden&&!p.tooltip)||rep.pages[0])?.id;
     if(pid&&filters)R.slicers[pid]=slFrom({[pid]:filters})[pid];R.view='report';R.mode='web';hideBusy();render()}
-  catch(e){hideBusy();if(e.status!==403)console.error(e);toast(e.status===403?'Your access to this report hasn’t been set up yet. The author needs to publish or give access.':'Couldn’t open the report: '+e.message);if(e.status===401)srvSignOut()}}
+  catch(e){hideBusy();if(SRV.folder&&e.name==='OperationError'){toast('Your sign-in code has changed. Please sign in again.');return srvSignOut()}if(e.status!==403)console.error(e);if(SRV.contents&&(e.status===403||e.status===404||R.view!=='report')){R.view='contents';lastHash='#/';try{history.replaceState(null,'',location.pathname+location.search+'#/')}catch(er){}render()}toast(e.status===403?(SRV.folder?'You don’t have access to this report.':'Your access to this report hasn’t been set up yet. The author needs to publish or give access.'):'Couldn’t open the report: '+e.message);if(e.status===401)srvSignOut()}}
 function srvRoute(h){let m;if(!SRV.priv)return;if(!h||h==='#/'||h==='#'){R.view='contents';return render()}
   if(h==='#/manage'&&SRV.me?.role==='author')return srvManage();
   if(m=/^#\/r\/([^/]+)\/?([^/?]*)/.exec(h))return srvOpenReport(m[1],m[2]||null)}
 function showBusy(t){let b=$('#busy');if(!b){b=document.createElement('div');b.id='busy';document.body.appendChild(b)}b.textContent=t;b.hidden=false}
 function hideBusy(){const b=$('#busy');if(b)b.hidden=true}
-function srvUserStrip(){if(!window.SRV?.me)return'';return`<div class="cuser"><span>${esc(SRV.me.name)}</span>${SRV.me.role==='author'?'<button class="lnk" data-a="srvmanage">Manage</button>':''}<button class="lnk" data-a="srvout">Sign out</button></div>`}
+function srvUserStrip(){if(!window.SRV?.me)return'';return`<div class="cuser"><span>${esc(SRV.me.name)}</span>${SRV.me.role==='author'&&!SRV.folder?'<button class="lnk" data-a="srvmanage">Manage</button>':''}${SRV.priv==='plain'?'':'<button class="lnk" data-a="srvout">Sign out</button>'}</div>`}
 
 /* ---------- sign-in, first author, invitations ---------- */
 function authCard(title,inner,foot=''){return`<div class="authw"><form class="authc" data-form="${R.view}" autocomplete="on"><div class="brand big"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5" fill="#1240e0"/><path d="M7 17v-5M12 17V7M17 17v-8" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg><span>just_bi</span></div><h1>${title}</h1>${SRV.msg?`<div class="banner warn">${esc(SRV.msg)}</div>`:''}${inner}</form>${foot}</div>`}
 const fld_=(id,l,type='text',ac='',v='')=>`<label class="full">${l}<input id="${id}" name="${id}" type="${type}" autocomplete="${ac}" value="${esc(v)}" required></label>`;
 function srvRender(){
+  if(R.view==='signin'&&SRV.folder)return SRV.broken?authCard('Reports',''):authCard(esc(SRV.contentsAll?.title||'Sign in'),`<p class="note">Sign in with your email address and the sign-in code you were sent.</p>${fld_('em','Email','email','username',SRV.lastEmail||'')}${fld_('pw','Sign-in code','password','current-password')}<label class="chk"><input type="checkbox" id="rem" checked> Remember me on this computer</label><button class="btn pri" type="submit">Sign in</button>`);
   if(R.view==='signin')return SRV.unlockOnly?authCard('Welcome back',`<p class="note">Enter your password to unlock your reports on this device.</p>${fld_('pw','Password','password','current-password')}<label class="chk"><input type="checkbox" id="rem" checked> Remember me on this device</label><button class="btn pri" type="submit">Unlock</button><button class="lnk" type="button" data-a="srvout">Use a different account</button>`)
     :authCard('Sign in',`${fld_('em','Email','email','username',SRV.lastEmail||'')}${fld_('pw','Password','password','current-password')}<label class="chk"><input type="checkbox" id="rem" checked> Remember me on this device</label><button class="btn pri" type="submit">Sign in</button><p class="note">Your password unlocks your reports on this device. It is never sent to the server, so it can’t be reset there: ask whoever invited you for a new invitation if you forget it.</p>`);
   if(R.view==='srvsetup')return authCard('Set up this server',`<p class="note">Create the first author account. Authors publish reports from the just_bi app and manage who can see them.</p>${fld_('nm','Your name','text','name')}${fld_('em','Email','email','username')}${fld_('pw','Password (at least 10 characters)','password','new-password')}${fld_('pw2','Password again','password','new-password')}<button class="btn pri" type="submit">Create account</button>`);
@@ -66,7 +85,10 @@ function srvRender(){
   if(R.view==='manage')return manageHTML();return''}
 document.addEventListener('submit',async e=>{const f=e.target.closest('form[data-form]');if(!f||!window.SRV)return;e.preventDefault();const v=id=>f.querySelector('#'+id)?.value||'',rem=!!f.querySelector('#rem')?.checked,btn=f.querySelector('button[type=submit]');
   const busy=t=>{btn.disabled=true;btn.textContent=t};SRV.msg='';
-  try{if(f.dataset.form==='signin'){if(SRV.unlockOnly){busy('Unlocking…');const priv=await JBC.unlock(v('pw'),SRV.me.saltEnc,SRV.me.encPriv);SRV.unlockOnly=false;return srvSignedIn({token:SRV.token,me:SRV.me},null,rem,priv)}
+  try{if(f.dataset.form==='signin'&&SRV.folder){SRV.lastEmail=v('em');busy('Signing in…');const us=(await folderLoad('users')).users,h=await JBC.sha256(new TextEncoder().encode(v('em').trim().toLowerCase())),u=us.find(x=>x.h===h);
+      let priv=null;if(u){try{priv=await JBC.unlock(v('pw').trim().toUpperCase(),u.saltEnc,u.encPriv)}catch(e){}}if(!priv)throw Error('That email address and sign-in code don’t match');
+      SRV.me={id:u.id,name:u.name,role:'viewer'};SRV.priv=priv;if(rem){localStorage.setItem(fkey(),JSON.stringify(SRV.me));await keyStore('fpriv:'+SRV.contentsAll.wsid+':'+u.id,priv)}SRV.msg='';return srvHome()}
+    if(f.dataset.form==='signin'){if(SRV.unlockOnly){busy('Unlocking…');const priv=await JBC.unlock(v('pw'),SRV.me.saltEnc,SRV.me.encPriv);SRV.unlockOnly=false;return srvSignedIn({token:SRV.token,me:SRV.me},null,rem,priv)}
       SRV.lastEmail=v('em');busy('Signing in…');const s=await sapi('/api/salts?u='+encodeURIComponent(v('em'))),auth=await JBC.authProof(v('pw'),s.saltAuth),r=await sapi('/api/login','POST',{u:v('em'),auth,remember:rem});return srvSignedIn(r,v('pw'),rem)}
     if(v('pw').length<10)throw Error('Use at least 10 characters for the password');if(v('pw')!==v('pw2'))throw Error('The two passwords don’t match');busy('Creating your keys…');const a=await JBC.newAccount(v('pw'));
     if(f.dataset.form==='srvsetup'){const r=await sapi('/api/setup','POST',{token:SRV.setupToken,name:v('nm'),email:v('em'),saltAuth:a.saltAuth,saltEnc:a.saltEnc,auth:a.auth,pub:a.pub,encPriv:a.encPriv});return srvSignedIn(r,null,true,a.priv)}

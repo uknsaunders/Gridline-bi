@@ -184,7 +184,7 @@ function renderData(){const names=Object.keys(PREP);
     h+=p.rules.length?p.rules.map(r=>{const is=iss.find(i=>i.id===r.id),sel=(k,opts,v)=>`<select data-a="drset" data-id="${r.id}" data-k="${k}">${opts.map(([a,b])=>`<option value="${esc(a)}"${String(v)===String(a)?' selected':''}>${esc(b)}</option>`).join('')}</select>`,inp=(k,ph,w=120)=>`<input id="dr-${r.id}-${k}" data-a="drset" data-id="${r.id}" data-k="${k}" value="${esc(r[k]??'')}" placeholder="${esc(ph)}" style="width:${w}px">`;
       return`<div class="rule ${is?is.sev:'pass'}"><span class="st">${is?(is.sev==='block'?'⛔':'⚠'):'✓'}</span>${sel('t',Object.entries(RULES).map(([k,v])=>[k,v.l]),r.t)}
         ${r.t==='orphans'?sel('rel',[['','Choose a join'],...rels.map(x=>[x.id,`${x.from.cols.join(' + ')} → ${x.to.table}`])],r.rel||''):r.t==='rowchange'?inp('pct','% change',70)+'<span>% change</span>':sel('col',cols.map(c=>[c,c]),r.col)}
-        ${r.t==='inlist'?inp('vals','Jersey, Guernsey, UK',220):r.t==='pattern'?inp('re','e.g. ^C\\d{3}$',150):r.t==='range'?inp('min','min',80)+inp('max','max',80):r.t==='fresh'?inp('days','days',60)+'<span>days</span>':r.t==='total'?inp('value','control total',120)+inp('tol','tolerance',80):''}
+        ${r.t==='inlist'?inp('vals','London, Leeds, Bristol',220):r.t==='pattern'?inp('re','e.g. ^C\\d{3}$',150):r.t==='range'?inp('min','min',80)+inp('max','max',80):r.t==='fresh'?inp('days','days',60)+'<span>days</span>':r.t==='total'?inp('value','control total',120)+inp('tol','tolerance',80):''}
         ${sel('sev',[['warn','Warning'],['block','Blocking']],r.sev)}${RULES[r.t]?.row?`<label class="chk"><input type="checkbox" data-a="drset" data-id="${r.id}" data-k="q"${r.q?' checked':''}> quarantine</label>`:''}<button class="mini" data-a="drdel" data-id="${r.id}" title="Delete check">✕</button>
         <div class="rmsg">${is?esc(is.msg)+(is.sample?.length?` <small>e.g. ${is.sample.map(x=>esc(x)).join(', ')}</small>`:''):'Passing'}</div></div>`}).join(''):'<p class="note">No checks yet. Select a column and choose <b>Add check</b>.</p>';
     h+=`<button class="btn" data-a="cmd" data-c="drule">Add check</button>`}
@@ -198,7 +198,7 @@ function dataPane(){const p=dstate();if(!p)return'';const at=stepAt();
       if(ty==='col')return`<label class="full">${l}<select data-a="dsset" data-k="${k}">${inCols.map(c=>`<option${s[k]===c?' selected':''}>${esc(c)}</option>`).join('')}${inCols.includes(s[k])?'':`<option selected>${esc(s[k]||'')}</option>`}</select></label>`;
       if(ty==='cols')return`<div class="full"><span class="lbl">${l}</span><div class="row wrap">${[...new Set([...inCols,...s[k]])].map(c=>`<button class="chip sm${inCols.includes(c)?'':' bad'}" data-a="dscol" data-k="${k}" data-v="${esc(c)}" aria-pressed="${s[k].includes(c)}">${esc(c)}</button>`).join('')}</div></div>`;
       if(ty==='chk')return`<label class="chk full"><input type="checkbox" data-a="dsset" data-k="${k}"${s[k]?' checked':''}> ${l}</label>`;
-      if(ty==='pairs')return`<label class="full">${l}<textarea id="ds-${k}" data-a="dsset" data-k="${k}" rows="5" placeholder="JSY => Jersey">${esc(s[k].map(([a,b])=>a+' => '+b).join('\n'))}</textarea></label>`;
+      if(ty==='pairs')return`<label class="full">${l}<textarea id="ds-${k}" data-a="dsset" data-k="${k}" rows="5" placeholder="LDN => London">${esc(s[k].map(([a,b])=>a+' => '+b).join('\n'))}</textarea></label>`;
       return`<label class="full">${l}<input id="ds-${k}" ${ty==='num'?'type="number" min="0"':''} data-a="dsset" data-k="${k}" value="${esc(s[k]??'')}"></label>`}).join('')}</div>`}
   return h+'</div>'}
 function dataClick(a,d){const p=dstate();
@@ -226,9 +226,15 @@ function dataChange(a,d,el){const p=dstate();
 function dataInput(a,d,el){if(a==='dsset'&&el.tagName!=='SELECT'&&el.type!=='checkbox'){clearTimeout(inT);inT=setTimeout(()=>dataChange(a,d,el),450);return true}
   if(a==='drset'&&el.tagName==='INPUT'&&el.type!=='checkbox'){clearTimeout(inT);inT=setTimeout(()=>dataChange(a,d,el),450);return true}return false}
 
-function samplePrep(){PREP={};for(const n of['Fees','Clients','Services','RateCard'])prepAdopt(n,M.tables[n].rows,n+'.csv');
-  const c=PREP.Clients,ri=c.raw[0].indexOf('Region');c.raw[3][ri]='JSY';c.raw[8][ri]=' jersey ';c.raw[16][ri]='Guernsey\u00A0';
-  c.steps.push({t:'trim',cols:['Region']},{t:'map',col:'Region',pairs:[['JSY','Jersey'],['jersey','Jersey'],['GSY','Guernsey']]});
-  c.rules=[{id:'q1',t:'unique',col:'ClientID',sev:'block',q:false},{id:'q2',t:'pattern',col:'ClientID',re:'^C\\d{3}$',sev:'warn',q:false},{id:'q3',t:'inlist',col:'Region',vals:'Jersey, Guernsey, UK, Luxembourg',sev:'warn',q:false}];
+function samplePrepBike(){PREP={};for(const n of['Sales','Customers','Products','Targets'])prepAdopt(n,M.tables[n].rows,n+'.csv');
+  const c=PREP.Customers,ri=c.raw[0].indexOf('Region');c.raw[3][ri]='NTH';c.raw[8][ri]=' north ';c.raw[16][ri]='South\u00A0';
+  c.steps.push({t:'trim',cols:['Region']},{t:'map',col:'Region',pairs:[['NTH','North'],['north','North'],['STH','South']]});
+  c.rules=[{id:'q1',t:'unique',col:'CustomerID',sev:'block',q:false},{id:'q2',t:'pattern',col:'CustomerID',re:'^C\\d{3}$',sev:'warn',q:false},{id:'q3',t:'inlist',col:'Region',vals:'North, South, East, West',sev:'warn',q:false}];
+  const f=PREP.Sales;f.rules=[{id:'q4',t:'orphans',rel:M.rels.find(r=>r.from.table==='Sales'&&r.to.table==='Customers')?.id||'',sev:'block',q:true},{id:'q5',t:'notblank',col:'Amount',sev:'warn',q:false},{id:'q6',t:'range',col:'Units',min:'1',max:'50',sev:'warn',q:false},{id:'q7',t:'fresh',col:'Date',days:'45',sev:'warn',q:false}];
+  const b=buildTable('Customers');if(b.err)throw Error(b.err.msg);commitTable('Customers',b);recheckAll()}
+function samplePrepLaw(){PREP={};for(const n of['Fees','Clients','Services','RateCard'])prepAdopt(n,M.tables[n].rows,n+'.csv');
+  const c=PREP.Clients,ri=c.raw[0].indexOf('Office');c.raw[3][ri]='KGM';c.raw[8][ri]=' kingsmere ';c.raw[16][ri]='Hollowbridge\u00A0';
+  c.steps.push({t:'trim',cols:['Office']},{t:'map',col:'Office',pairs:[['KGM','Kingsmere'],['kingsmere','Kingsmere'],['HBR','Hollowbridge']]});
+  c.rules=[{id:'q1',t:'unique',col:'ClientID',sev:'block',q:false},{id:'q2',t:'pattern',col:'ClientID',re:'^C\\d{3}$',sev:'warn',q:false},{id:'q3',t:'inlist',col:'Office',vals:'Kingsmere, Hollowbridge, Eastmarsh, Westhaven',sev:'warn',q:false}];
   const f=PREP.Fees;f.rules=[{id:'q4',t:'orphans',rel:M.rels.find(r=>r.from.table==='Fees'&&r.to.table==='Clients')?.id||'',sev:'block',q:true},{id:'q5',t:'notblank',col:'Fee',sev:'warn',q:false},{id:'q6',t:'range',col:'Hours',min:'0',max:'200',sev:'warn',q:false},{id:'q7',t:'fresh',col:'Date',days:'45',sev:'warn',q:false}];
   const b=buildTable('Clients');if(b.err)throw Error(b.err.msg);commitTable('Clients',b);recheckAll()}

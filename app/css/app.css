@@ -392,3 +392,9 @@ body.srvmode .work{padding:0}
 body.embed .cnt{padding-top:16px}
 a.btn{text-decoration:none;color:var(--ink);display:inline-flex;align-items:center}
 .dqw{color:#b26b00}
+
+.tgt{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin:6px 0 14px}
+.tgt button{display:flex;flex-direction:column;gap:4px;text-align:left;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);padding:12px 14px;cursor:pointer;color:var(--ink)}
+.tgt button small{color:var(--mut);font-size:12.5px;line-height:1.4}.tgt button[aria-checked=true]{border-color:var(--acc);background:var(--accSoft)}
+.fpath{min-width:min(460px,100%);min-height:32px;border:1px solid var(--line);border-radius:6px;padding:3px 9px;background:var(--bg);color:var(--ink);font:inherit}
+label.radio{display:flex;gap:8px;align-items:flex-start;margin:6px 0;max-width:760px}label.radio input{margin-top:4px}

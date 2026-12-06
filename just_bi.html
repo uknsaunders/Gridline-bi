@@ -403,6 +403,12 @@ body.embed .cnt{padding-top:16px}
 a.btn{text-decoration:none;color:var(--ink);display:inline-flex;align-items:center}
 .dqw{color:#b26b00}
 
+.tgt{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin:6px 0 14px}
+.tgt button{display:flex;flex-direction:column;gap:4px;text-align:left;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);padding:12px 14px;cursor:pointer;color:var(--ink)}
+.tgt button small{color:var(--mut);font-size:12.5px;line-height:1.4}.tgt button[aria-checked=true]{border-color:var(--acc);background:var(--accSoft)}
+.fpath{min-width:min(460px,100%);min-height:32px;border:1px solid var(--line);border-radius:6px;padding:3px 9px;background:var(--bg);color:var(--ink);font:inherit}
+label.radio{display:flex;gap:8px;align-items:flex-start;margin:6px 0;max-width:760px}label.radio input{margin-top:4px}
+
 </style>
 <style id="pagesize"></style>
 </head>
@@ -1290,6 +1296,13 @@ function projectFor(u){const o=JSON.parse(toJSON());o.published={viewer:u,at:new
   const okp=p=>a.none?false:(a.pages==null||a.pages.has(p.id)||p.tooltip);o.model.reports=(o.model.reports||[]).map(r=>({...r,pages:r.pages.filter(okp)})).filter(r=>r.pages.some(p=>!p.tooltip));
   if(!o.model.reports.some(r=>r.id===o.model.cur))o.model.cur=o.model.reports[0]?.id;const keep=new Set(o.model.reports.map(r=>r.id));
   if(o.model.contents)o.model.contents.sections=o.model.contents.sections.map(s=>({...s,tiles:s.tiles.filter(t=>keep.has(t.report)&&(!t.page||o.model.reports.some(r=>r.pages.some(p=>p.id===t.page))))})).filter(s=>s.tiles.length);o.sec.users=o.sec.users.filter(x=>x.id===u);o.sec.member={[u]:o.sec.member[u]||[]};return o}
+/* the whole app as one page; boot is a small script that tells it how to start */
+function pageHTML(src,title,boot,bodyCls,extra=''){return`<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+${src.css.map(c=>`<style>${c.replace(/<\/style/gi,'<\\/style')}</style>`).join('\n')}<style id="pagesize"></style></head>
+<body class="${bodyCls}">${SHELL_HTML}<div id="tip" class="tip" hidden></div><div id="toast" role="status" aria-live="polite"></div><input type="file" id="csvFile" hidden><input type="file" id="openFile" hidden>
+${extra}<script data-boot>${boot}<\/script>
+${src.js.map(j=>`<script>${j.replace(/<\/script/gi,'<\\/script')}<\/script>`).join('\n')}</body></html>`}
 async function exportWebPage(){const src=await appSource();if(!src){toast('Export the web page from the desktop app or from just_bi.html.');return}
   const who=viewer,name=who==='author'?'':S.users.find(x=>x.id===who)?.name,json=JSON.stringify(projectFor(who)).replace(/</g,'\\u003c');
   const html=`<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(M.name)}</title>
@@ -1339,17 +1352,18 @@ function pack(header,blobs){const hb=enc.encode(JSON.stringify(header)),total=8+
 function readHeader(bytes){bytes=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes);if(dec.decode(bytes.subarray(0,4))!==MAGIC)throw Error('Not a just_bi encrypted file');
   const n=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength).getUint32(4,true);return{header:JSON.parse(dec.decode(bytes.subarray(8,8+n))),body:8+n,bytes}}
 /* build: sections [{id,data}] ; access {userId:{pub,secs:[ids]}} */
-async function build(meta,sections,access){const keys={},blobs=[],secs=[];let off=0;
+async function build(meta,sections,access,opt={}){const keys={},blobs=[],secs=[];let off=0;
   for(const s of sections){const raw=rand(32),k=await SUB.importKey('raw',raw,'AES-GCM',false,['encrypt']),pt=await gz(enc.encode(JSON.stringify(s.data))),ct=await aesSeal(k,pt);
     keys[s.id]=raw;secs.push({id:s.id,off,len:ct.length});off+=ct.length;blobs.push(ct)}
-  const kr={};for(const[u,a]of Object.entries(access||{})){if(!a.pub)continue;kr[u]={};for(const id of a.secs)if(keys[id])kr[u][id]=await wrapFor(a.pub,keys[id])}
-  return{bytes:pack({...meta,fmt:1,sections:secs,keys:kr},blobs),keys}}
+  const kr={};if(opt.plain)kr['*']=Object.fromEntries(Object.entries(keys).map(([k,v])=>[k,b64(v)]));/* open to anyone who has the file */
+  else for(const[u,a]of Object.entries(access||{})){if(!a.pub)continue;kr[u]={};for(const id of a.secs)if(keys[id])kr[u][id]=await wrapFor(a.pub,keys[id])}
+  return{bytes:pack({...meta,fmt:1,plain:!!opt.plain,sections:secs,keys:kr},blobs),keys}}
 /* server side: keep only what one user can open */
 function trimFor(bytes,user,extra){const{header,body,bytes:b}=readHeader(bytes),kr={...(header.keys?.[user]||{}),...(extra||{})},secs=header.sections.filter(s=>kr[s.id]);let off=0;
   const ns=secs.map(s=>{const o={id:s.id,off,len:s.len};off+=s.len;return o});return pack({...header,sections:ns,keys:{[user]:kr}},secs.map(s=>b.subarray(body+s.off,body+s.off+s.len)))}
 /* viewer: decrypt every section the user holds a key for */
-async function open(bytes,user,priv){const{header,body,bytes:b}=readHeader(bytes),kr=header.keys?.[user]||{},out={};
-  for(const s of header.sections){if(!kr[s.id])continue;const k=await SUB.importKey('raw',await unwrap(priv,kr[s.id]),'AES-GCM',false,['decrypt']);
+async function open(bytes,user,priv){const{header,body,bytes:b}=readHeader(bytes),kr=header.plain?header.keys['*']:header.keys?.[user]||{},out={};
+  for(const s of header.sections){if(!kr[s.id])continue;const k=await SUB.importKey('raw',header.plain?unb64(kr[s.id]):await unwrap(priv,kr[s.id]),'AES-GCM',false,['decrypt']);
     out[s.id]=JSON.parse(dec.decode(await gz(await aesOpen(k,b.subarray(body+s.off,body+s.off+s.len)),true)))}return{header,sections:out}}
 /* author: re-wrap section keys the author holds for another user's public key */
 async function grant(header,author,priv,pubB64,secIds){const kr=header.keys?.[author]||{},o={};for(const id of secIds){if(!kr[id])continue;o[id]=await wrapFor(pubB64,await unwrap(priv,kr[id]))}return o}
@@ -1545,7 +1559,7 @@ function renderData(){const names=Object.keys(PREP);
     h+=p.rules.length?p.rules.map(r=>{const is=iss.find(i=>i.id===r.id),sel=(k,opts,v)=>`<select data-a="drset" data-id="${r.id}" data-k="${k}">${opts.map(([a,b])=>`<option value="${esc(a)}"${String(v)===String(a)?' selected':''}>${esc(b)}</option>`).join('')}</select>`,inp=(k,ph,w=120)=>`<input id="dr-${r.id}-${k}" data-a="drset" data-id="${r.id}" data-k="${k}" value="${esc(r[k]??'')}" placeholder="${esc(ph)}" style="width:${w}px">`;
       return`<div class="rule ${is?is.sev:'pass'}"><span class="st">${is?(is.sev==='block'?'⛔':'⚠'):'✓'}</span>${sel('t',Object.entries(RULES).map(([k,v])=>[k,v.l]),r.t)}
         ${r.t==='orphans'?sel('rel',[['','Choose a join'],...rels.map(x=>[x.id,`${x.from.cols.join(' + ')} → ${x.to.table}`])],r.rel||''):r.t==='rowchange'?inp('pct','% change',70)+'<span>% change</span>':sel('col',cols.map(c=>[c,c]),r.col)}
-        ${r.t==='inlist'?inp('vals','Jersey, Guernsey, UK',220):r.t==='pattern'?inp('re','e.g. ^C\\d{3}$',150):r.t==='range'?inp('min','min',80)+inp('max','max',80):r.t==='fresh'?inp('days','days',60)+'<span>days</span>':r.t==='total'?inp('value','control total',120)+inp('tol','tolerance',80):''}
+        ${r.t==='inlist'?inp('vals','London, Leeds, Bristol',220):r.t==='pattern'?inp('re','e.g. ^C\\d{3}$',150):r.t==='range'?inp('min','min',80)+inp('max','max',80):r.t==='fresh'?inp('days','days',60)+'<span>days</span>':r.t==='total'?inp('value','control total',120)+inp('tol','tolerance',80):''}
         ${sel('sev',[['warn','Warning'],['block','Blocking']],r.sev)}${RULES[r.t]?.row?`<label class="chk"><input type="checkbox" data-a="drset" data-id="${r.id}" data-k="q"${r.q?' checked':''}> quarantine</label>`:''}<button class="mini" data-a="drdel" data-id="${r.id}" title="Delete check">✕</button>
         <div class="rmsg">${is?esc(is.msg)+(is.sample?.length?` <small>e.g. ${is.sample.map(x=>esc(x)).join(', ')}</small>`:''):'Passing'}</div></div>`}).join(''):'<p class="note">No checks yet. Select a column and choose <b>Add check</b>.</p>';
     h+=`<button class="btn" data-a="cmd" data-c="drule">Add check</button>`}
@@ -1559,7 +1573,7 @@ function dataPane(){const p=dstate();if(!p)return'';const at=stepAt();
       if(ty==='col')return`<label class="full">${l}<select data-a="dsset" data-k="${k}">${inCols.map(c=>`<option${s[k]===c?' selected':''}>${esc(c)}</option>`).join('')}${inCols.includes(s[k])?'':`<option selected>${esc(s[k]||'')}</option>`}</select></label>`;
       if(ty==='cols')return`<div class="full"><span class="lbl">${l}</span><div class="row wrap">${[...new Set([...inCols,...s[k]])].map(c=>`<button class="chip sm${inCols.includes(c)?'':' bad'}" data-a="dscol" data-k="${k}" data-v="${esc(c)}" aria-pressed="${s[k].includes(c)}">${esc(c)}</button>`).join('')}</div></div>`;
       if(ty==='chk')return`<label class="chk full"><input type="checkbox" data-a="dsset" data-k="${k}"${s[k]?' checked':''}> ${l}</label>`;
-      if(ty==='pairs')return`<label class="full">${l}<textarea id="ds-${k}" data-a="dsset" data-k="${k}" rows="5" placeholder="JSY => Jersey">${esc(s[k].map(([a,b])=>a+' => '+b).join('\n'))}</textarea></label>`;
+      if(ty==='pairs')return`<label class="full">${l}<textarea id="ds-${k}" data-a="dsset" data-k="${k}" rows="5" placeholder="LDN => London">${esc(s[k].map(([a,b])=>a+' => '+b).join('\n'))}</textarea></label>`;
       return`<label class="full">${l}<input id="ds-${k}" ${ty==='num'?'type="number" min="0"':''} data-a="dsset" data-k="${k}" value="${esc(s[k]??'')}"></label>`}).join('')}</div>`}
   return h+'</div>'}
 function dataClick(a,d){const p=dstate();
@@ -1587,10 +1601,16 @@ function dataChange(a,d,el){const p=dstate();
 function dataInput(a,d,el){if(a==='dsset'&&el.tagName!=='SELECT'&&el.type!=='checkbox'){clearTimeout(inT);inT=setTimeout(()=>dataChange(a,d,el),450);return true}
   if(a==='drset'&&el.tagName==='INPUT'&&el.type!=='checkbox'){clearTimeout(inT);inT=setTimeout(()=>dataChange(a,d,el),450);return true}return false}
 
-function samplePrep(){PREP={};for(const n of['Fees','Clients','Services','RateCard'])prepAdopt(n,M.tables[n].rows,n+'.csv');
-  const c=PREP.Clients,ri=c.raw[0].indexOf('Region');c.raw[3][ri]='JSY';c.raw[8][ri]=' jersey ';c.raw[16][ri]='Guernsey\u00A0';
-  c.steps.push({t:'trim',cols:['Region']},{t:'map',col:'Region',pairs:[['JSY','Jersey'],['jersey','Jersey'],['GSY','Guernsey']]});
-  c.rules=[{id:'q1',t:'unique',col:'ClientID',sev:'block',q:false},{id:'q2',t:'pattern',col:'ClientID',re:'^C\\d{3}$',sev:'warn',q:false},{id:'q3',t:'inlist',col:'Region',vals:'Jersey, Guernsey, UK, Luxembourg',sev:'warn',q:false}];
+function samplePrepBike(){PREP={};for(const n of['Sales','Customers','Products','Targets'])prepAdopt(n,M.tables[n].rows,n+'.csv');
+  const c=PREP.Customers,ri=c.raw[0].indexOf('Region');c.raw[3][ri]='NTH';c.raw[8][ri]=' north ';c.raw[16][ri]='South\u00A0';
+  c.steps.push({t:'trim',cols:['Region']},{t:'map',col:'Region',pairs:[['NTH','North'],['north','North'],['STH','South']]});
+  c.rules=[{id:'q1',t:'unique',col:'CustomerID',sev:'block',q:false},{id:'q2',t:'pattern',col:'CustomerID',re:'^C\\d{3}$',sev:'warn',q:false},{id:'q3',t:'inlist',col:'Region',vals:'North, South, East, West',sev:'warn',q:false}];
+  const f=PREP.Sales;f.rules=[{id:'q4',t:'orphans',rel:M.rels.find(r=>r.from.table==='Sales'&&r.to.table==='Customers')?.id||'',sev:'block',q:true},{id:'q5',t:'notblank',col:'Amount',sev:'warn',q:false},{id:'q6',t:'range',col:'Units',min:'1',max:'50',sev:'warn',q:false},{id:'q7',t:'fresh',col:'Date',days:'45',sev:'warn',q:false}];
+  const b=buildTable('Customers');if(b.err)throw Error(b.err.msg);commitTable('Customers',b);recheckAll()}
+function samplePrepLaw(){PREP={};for(const n of['Fees','Clients','Services','RateCard'])prepAdopt(n,M.tables[n].rows,n+'.csv');
+  const c=PREP.Clients,ri=c.raw[0].indexOf('Office');c.raw[3][ri]='KGM';c.raw[8][ri]=' kingsmere ';c.raw[16][ri]='Hollowbridge\u00A0';
+  c.steps.push({t:'trim',cols:['Office']},{t:'map',col:'Office',pairs:[['KGM','Kingsmere'],['kingsmere','Kingsmere'],['HBR','Hollowbridge']]});
+  c.rules=[{id:'q1',t:'unique',col:'ClientID',sev:'block',q:false},{id:'q2',t:'pattern',col:'ClientID',re:'^C\\d{3}$',sev:'warn',q:false},{id:'q3',t:'inlist',col:'Office',vals:'Kingsmere, Hollowbridge, Eastmarsh, Westhaven',sev:'warn',q:false}];
   const f=PREP.Fees;f.rules=[{id:'q4',t:'orphans',rel:M.rels.find(r=>r.from.table==='Fees'&&r.to.table==='Clients')?.id||'',sev:'block',q:true},{id:'q5',t:'notblank',col:'Fee',sev:'warn',q:false},{id:'q6',t:'range',col:'Hours',min:'0',max:'200',sev:'warn',q:false},{id:'q7',t:'fresh',col:'Date',days:'45',sev:'warn',q:false}];
   const b=buildTable('Clients');if(b.err)throw Error(b.err.msg);commitTable('Clients',b);recheckAll()}
 
@@ -1764,8 +1784,24 @@ const sapi=(p,m,b,bin)=>srvApi('',window.SRV.token,p,m,b,bin);
 /* keep the unlocked private key on this device (as a non-exportable key) when "remember me" is ticked */
 async function keyStore(k,v){try{return await kv(k,v)}catch(e){return null}}
 
+/* ---------- reports published to a folder (no server): files/*.js call JB_FOLDER(...) ---------- */
+const FOLDER={got:{},wait:{}};
+window.JB_FOLDER=o=>{const k=o.kind==='file'?o.id:o.kind;FOLDER.got[k]=o;const w=FOLDER.wait[k];if(w){delete FOLDER.wait[k];w(o)}};
+function folderLoad(name){if(FOLDER.got[name])return Promise.resolve(FOLDER.got[name]);
+  return new Promise((ok,no)=>{const sc=document.createElement('script');FOLDER.wait[name]=ok;sc.src='files/'+encodeURIComponent(name)+'.js?v='+Date.now();
+    sc.onerror=()=>{delete FOLDER.wait[name];no(Error(`Couldn’t find files/${name}.js next to this page. Was the folder moved or only partly copied?`))};document.head.appendChild(sc)})}
+const fkey=()=>'justbi.folder.'+(SRV.contentsAll?.wsid||'x');
+async function folderBoot(){window.SRV={folder:true,token:null,me:null,priv:null,contents:null,ds:null,reps:{},access:null,msg:''};document.body.classList.add('srvmode');
+  M=blankModel();ensureWorkspace();S=blankSec();resetView();R.pub=true;R.locked=true;
+  try{SRV.contentsAll=await folderLoad('contents')}catch(e){SRV.msg=e.message;R.view='signin';SRV.broken=true;return render()}
+  if(SRV.contentsAll.plain){SRV.me={id:'*',name:'',role:'viewer'};SRV.priv='plain';return srvHome()}
+  try{const rem=JSON.parse(localStorage.getItem(fkey())||'null');if(rem){const k=await keyStore('fpriv:'+SRV.contentsAll.wsid+':'+rem.id);if(k){SRV.me=rem;SRV.priv=k;return srvHome()}}}catch(e){}
+  R.view='signin';render()}
+function folderContents(){const c=SRV.contentsAll,me=SRV.me.id;return{...c,sections:c.sections.map(s=>({...s,tiles:s.tiles.filter(t=>c.plain||(!t.hidden&&(t.users||[]).includes(me))).map(({users,...t})=>({...t,ok:true}))})).filter(s=>s.tiles.length)}}
+async function srvBytes(id){if(SRV.folder){const o=await folderLoad(id);return JBC.unb64(o.b64)}return sapi('/api/files/'+id+'/mine','GET',undefined,true)}
+
 /* ---------- start ---------- */
-async function srvBoot(){window.SRV={token:null,me:null,priv:null,contents:null,ds:null,reps:{},access:null,msg:''};document.body.classList.add('srvmode');
+async function srvBoot(){if(window.JUSTBI_FOLDER)return folderBoot();window.SRV={token:null,me:null,priv:null,contents:null,ds:null,reps:{},access:null,msg:''};document.body.classList.add('srvmode');
   if(new URLSearchParams(location.search).has('embed'))document.body.classList.add('embed');
   M=blankModel();ensureWorkspace();S=blankSec();resetView();R.pub=true;R.locked=true;
   let m;if(m=/^\/setup\/([\w-]+)$/.exec(location.pathname)){SRV.setupToken=m[1];R.view='srvsetup';return render()}
@@ -1776,21 +1812,23 @@ async function srvBoot(){window.SRV={token:null,me:null,priv:null,contents:null,
 async function srvSignedIn(r,pw,remember,priv){SRV.token=r.token;SRV.me=r.me;SRV.priv=priv||await JBC.unlock(pw,r.me.saltEnc,r.me.encPriv);
   (remember?localStorage:sessionStorage).setItem('justbi.token',r.token);if(remember)await keyStore('priv:'+r.me.id,SRV.priv);
   if(location.pathname!=='/'){history.replaceState(null,'','/'+location.search+location.hash)}SRV.msg='';return srvHome()}
-async function srvHome(){try{SRV.contents=await sapi('/api/contents')}catch(e){if(e.status===401)return srvSignOut();SRV.contents={title:'Reports',sections:[]};SRV.msg=e.message}
+async function srvHome(){if(SRV.folder){SRV.contents=folderContents();const h=location.hash;if(/^#\/r\//.test(h)){lastHash=null;return srvRoute(h)}R.view='contents';return render()}
+  try{SRV.contents=await sapi('/api/contents')}catch(e){if(e.status===401)return srvSignOut();SRV.contents={title:'Reports',sections:[]};SRV.msg=e.message}
   const h=location.hash;if(/^#\/r\//.test(h)){lastHash=null;return srvRoute(h)}if(h==='#/manage'&&SRV.me.role==='author')return srvManage();R.view='contents';render()}
-async function srvSignOut(){localStorage.removeItem('justbi.token');sessionStorage.removeItem('justbi.token');if(SRV.me)await keyStore('priv:'+SRV.me.id,null);
+async function srvSignOut(){if(SRV.folder){if(SRV.contentsAll?.plain)return;localStorage.removeItem(fkey());if(SRV.me)await keyStore('fpriv:'+SRV.contentsAll.wsid+':'+SRV.me.id,null);Object.assign(SRV,{me:null,priv:null,contents:null,ds:null,reps:{},access:null});M=blankModel();ensureWorkspace();R.view='signin';try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}return render()}
+  localStorage.removeItem('justbi.token');sessionStorage.removeItem('justbi.token');if(SRV.me)await keyStore('priv:'+SRV.me.id,null);
   Object.assign(SRV,{token:null,me:null,priv:null,contents:null,ds:null,reps:{},access:null,unlockOnly:false});M=blankModel();ensureWorkspace();R.view='signin';try{history.replaceState(null,'','/'+location.search)}catch(e){}render()}
 
 /* ---------- opening a report ---------- */
-function assemble(o){const m=o.sections.m,tables={},have=new Set(Object.keys(o.sections));
+function assemble(o){const m=o.sections.m;if(!m)throw Object.assign(Error('no access'),{status:403});const tables={},have=new Set(Object.keys(o.sections));
   for(const t of m.tables)tables[t.name]={name:t.name,cols:t.cols.map(c=>({...c})),rows:[],auto:!!t.auto,src:''};
   for(const X of m.rowsecs){const sec=o.sections[X];if(!sec)continue;for(const[T,rows]of Object.entries(sec)){if(!tables[T])continue;
     for(const[cid,[t,c,x]]of Object.entries(m.colsecs))if(x===X&&t===T&&o.sections[cid]){const vals=o.sections[cid];rows.forEach((r,i)=>{r[c]=vals[i]})}
     for(const r of rows)tables[T].rows.push(r)}}
   const hidden=new Set(m.restricted.filter(k=>!Object.entries(m.colsecs).some(([cid,[t,c]])=>`${t}[${c}]`===k&&have.has(cid))));
   return{m,tables,hidden}}
-async function srvDataset(){const id=SRV.contents.dataset;if(SRV.ds?.id===id)return SRV.ds;const b=await sapi('/api/files/'+id+'/mine','GET',undefined,true);SRV.ds={id,...assemble(await JBC.open(b,SRV.me.id,SRV.priv))};return SRV.ds}
-async function srvReport(rid){if(SRV.reps[rid])return SRV.reps[rid];const b=await sapi('/api/files/rp_'+rid+'/mine','GET',undefined,true),o=await JBC.open(b,SRV.me.id,SRV.priv),r=o.sections.r;
+async function srvDataset(){const id=SRV.contents.dataset;if(SRV.ds?.id===id)return SRV.ds;const b=await srvBytes(id);SRV.ds={id,...assemble(await JBC.open(b,SRV.me.id,SRV.priv))};return SRV.ds}
+async function srvReport(rid){if(SRV.reps[rid])return SRV.reps[rid];const b=await srvBytes('rp_'+rid),o=await JBC.open(b,SRV.me.id,SRV.priv),r=o.sections.r;if(!r)throw Object.assign(Error('no access'),{status:403});
   const pages=r.pages.map(id=>o.sections[id]).filter(Boolean);return SRV.reps[rid]={id:rid,name:r.name,desc:r.desc||'',theme:r.theme,pages}}
 async function srvOpenReport(rid,pid,filters){if(!SRV.priv)return;showBusy('Opening report…');
   try{const ds=await srvDataset(),rep=await srvReport(rid),m=ds.m;
@@ -1800,18 +1838,19 @@ async function srvOpenReport(rid,pid,filters){if(!SRV.priv)return;showBusy('Open
       SRV.access={author:false,rows:null,pages:new Set(rep.pages.map(p=>p.id)),hidden:ds.hidden,roles:[]};computeCalcs();R.sel={};R.drill=null;R.dd=null}
     R.page=pid&&rep.pages.some(p=>p.id===pid)?pid:(rep.pages.find(p=>!p.hidden&&!p.tooltip)||rep.pages[0])?.id;
     if(pid&&filters)R.slicers[pid]=slFrom({[pid]:filters})[pid];R.view='report';R.mode='web';hideBusy();render()}
-  catch(e){hideBusy();if(e.status!==403)console.error(e);toast(e.status===403?'Your access to this report hasn’t been set up yet. The author needs to publish or give access.':'Couldn’t open the report: '+e.message);if(e.status===401)srvSignOut()}}
+  catch(e){hideBusy();if(SRV.folder&&e.name==='OperationError'){toast('Your sign-in code has changed. Please sign in again.');return srvSignOut()}if(e.status!==403)console.error(e);if(SRV.contents&&(e.status===403||e.status===404||R.view!=='report')){R.view='contents';lastHash='#/';try{history.replaceState(null,'',location.pathname+location.search+'#/')}catch(er){}render()}toast(e.status===403?(SRV.folder?'You don’t have access to this report.':'Your access to this report hasn’t been set up yet. The author needs to publish or give access.'):'Couldn’t open the report: '+e.message);if(e.status===401)srvSignOut()}}
 function srvRoute(h){let m;if(!SRV.priv)return;if(!h||h==='#/'||h==='#'){R.view='contents';return render()}
   if(h==='#/manage'&&SRV.me?.role==='author')return srvManage();
   if(m=/^#\/r\/([^/]+)\/?([^/?]*)/.exec(h))return srvOpenReport(m[1],m[2]||null)}
 function showBusy(t){let b=$('#busy');if(!b){b=document.createElement('div');b.id='busy';document.body.appendChild(b)}b.textContent=t;b.hidden=false}
 function hideBusy(){const b=$('#busy');if(b)b.hidden=true}
-function srvUserStrip(){if(!window.SRV?.me)return'';return`<div class="cuser"><span>${esc(SRV.me.name)}</span>${SRV.me.role==='author'?'<button class="lnk" data-a="srvmanage">Manage</button>':''}<button class="lnk" data-a="srvout">Sign out</button></div>`}
+function srvUserStrip(){if(!window.SRV?.me)return'';return`<div class="cuser"><span>${esc(SRV.me.name)}</span>${SRV.me.role==='author'&&!SRV.folder?'<button class="lnk" data-a="srvmanage">Manage</button>':''}${SRV.priv==='plain'?'':'<button class="lnk" data-a="srvout">Sign out</button>'}</div>`}
 
 /* ---------- sign-in, first author, invitations ---------- */
 function authCard(title,inner,foot=''){return`<div class="authw"><form class="authc" data-form="${R.view}" autocomplete="on"><div class="brand big"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5" fill="#1240e0"/><path d="M7 17v-5M12 17V7M17 17v-8" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg><span>just_bi</span></div><h1>${title}</h1>${SRV.msg?`<div class="banner warn">${esc(SRV.msg)}</div>`:''}${inner}</form>${foot}</div>`}
 const fld_=(id,l,type='text',ac='',v='')=>`<label class="full">${l}<input id="${id}" name="${id}" type="${type}" autocomplete="${ac}" value="${esc(v)}" required></label>`;
 function srvRender(){
+  if(R.view==='signin'&&SRV.folder)return SRV.broken?authCard('Reports',''):authCard(esc(SRV.contentsAll?.title||'Sign in'),`<p class="note">Sign in with your email address and the sign-in code you were sent.</p>${fld_('em','Email','email','username',SRV.lastEmail||'')}${fld_('pw','Sign-in code','password','current-password')}<label class="chk"><input type="checkbox" id="rem" checked> Remember me on this computer</label><button class="btn pri" type="submit">Sign in</button>`);
   if(R.view==='signin')return SRV.unlockOnly?authCard('Welcome back',`<p class="note">Enter your password to unlock your reports on this device.</p>${fld_('pw','Password','password','current-password')}<label class="chk"><input type="checkbox" id="rem" checked> Remember me on this device</label><button class="btn pri" type="submit">Unlock</button><button class="lnk" type="button" data-a="srvout">Use a different account</button>`)
     :authCard('Sign in',`${fld_('em','Email','email','username',SRV.lastEmail||'')}${fld_('pw','Password','password','current-password')}<label class="chk"><input type="checkbox" id="rem" checked> Remember me on this device</label><button class="btn pri" type="submit">Sign in</button><p class="note">Your password unlocks your reports on this device. It is never sent to the server, so it can’t be reset there: ask whoever invited you for a new invitation if you forget it.</p>`);
   if(R.view==='srvsetup')return authCard('Set up this server',`<p class="note">Create the first author account. Authors publish reports from the just_bi app and manage who can see them.</p>${fld_('nm','Your name','text','name')}${fld_('em','Email','email','username')}${fld_('pw','Password (at least 10 characters)','password','new-password')}${fld_('pw2','Password again','password','new-password')}<button class="btn pri" type="submit">Create account</button>`);
@@ -1819,7 +1858,10 @@ function srvRender(){
   if(R.view==='manage')return manageHTML();return''}
 document.addEventListener('submit',async e=>{const f=e.target.closest('form[data-form]');if(!f||!window.SRV)return;e.preventDefault();const v=id=>f.querySelector('#'+id)?.value||'',rem=!!f.querySelector('#rem')?.checked,btn=f.querySelector('button[type=submit]');
   const busy=t=>{btn.disabled=true;btn.textContent=t};SRV.msg='';
-  try{if(f.dataset.form==='signin'){if(SRV.unlockOnly){busy('Unlocking…');const priv=await JBC.unlock(v('pw'),SRV.me.saltEnc,SRV.me.encPriv);SRV.unlockOnly=false;return srvSignedIn({token:SRV.token,me:SRV.me},null,rem,priv)}
+  try{if(f.dataset.form==='signin'&&SRV.folder){SRV.lastEmail=v('em');busy('Signing in…');const us=(await folderLoad('users')).users,h=await JBC.sha256(new TextEncoder().encode(v('em').trim().toLowerCase())),u=us.find(x=>x.h===h);
+      let priv=null;if(u){try{priv=await JBC.unlock(v('pw').trim().toUpperCase(),u.saltEnc,u.encPriv)}catch(e){}}if(!priv)throw Error('That email address and sign-in code don’t match');
+      SRV.me={id:u.id,name:u.name,role:'viewer'};SRV.priv=priv;if(rem){localStorage.setItem(fkey(),JSON.stringify(SRV.me));await keyStore('fpriv:'+SRV.contentsAll.wsid+':'+u.id,priv)}SRV.msg='';return srvHome()}
+    if(f.dataset.form==='signin'){if(SRV.unlockOnly){busy('Unlocking…');const priv=await JBC.unlock(v('pw'),SRV.me.saltEnc,SRV.me.encPriv);SRV.unlockOnly=false;return srvSignedIn({token:SRV.token,me:SRV.me},null,rem,priv)}
       SRV.lastEmail=v('em');busy('Signing in…');const s=await sapi('/api/salts?u='+encodeURIComponent(v('em'))),auth=await JBC.authProof(v('pw'),s.saltAuth),r=await sapi('/api/login','POST',{u:v('em'),auth,remember:rem});return srvSignedIn(r,v('pw'),rem)}
     if(v('pw').length<10)throw Error('Use at least 10 characters for the password');if(v('pw')!==v('pw2'))throw Error('The two passwords don’t match');busy('Creating your keys…');const a=await JBC.newAccount(v('pw'));
     if(f.dataset.form==='srvsetup'){const r=await sapi('/api/setup','POST',{token:SRV.setupToken,name:v('nm'),email:v('em'),saltAuth:a.saltAuth,saltEnc:a.saltEnc,auth:a.auth,pub:a.pub,encPriv:a.encPriv});return srvSignedIn(r,null,true,a.priv)}
@@ -1934,9 +1976,9 @@ async function pubInvite(uids){const out=[];for(const id of uids){const u=S.user
 
 /* ---------- view ---------- */
 function embedCode(hash){return`<iframe src="${PUB.url}/?embed=1${hash||''}" width="100%" height="760" style="border:0" allowfullscreen title="Reports"></iframe>`}
-function renderPublish(){if(PUB.url===''&&M.publish?.url&&!PUB.tried){PUB.tried=true;setTimeout(()=>pubConnect(M.publish.url),0)}
+function renderPublish(){if((M.publish?.target||'server')==='folder')return renderFolderPublish();if(PUB.url===''&&M.publish?.url&&!PUB.tried){PUB.tried=true;setTimeout(()=>pubConnect(M.publish.url),0)}
   const conn=!!(PUB.me&&PUB.priv&&PUB.me.role==='author'),blocks=dataBlocks();
-  let h=`<div class="doc"><h2 style="margin-top:0">Publish</h2><p class="lead">Publishing encrypts the dataset and each report on this computer and uploads them to your just_bi server. The server stores them but can’t open them: each person gets keys only for the rows, columns and pages their roles allow, and the server only sends them those parts.</p>
+  let h=`<div class="doc">${pubTargetHTML()}<p class="lead">Publishing encrypts the dataset and each report on this computer and uploads them to your just_bi server. The server stores them but can’t open them: each person gets keys only for the rows, columns and pages their roles allow, and the server only sends them those parts.</p>
     ${PUB.busy?`<div class="banner">${esc(PUB.busy)}</div>`:''}${PUB.msg?`<div class="banner${/stopped|wrong|can’t|isn’t/i.test(PUB.msg)?' warn':''}">${esc(PUB.msg)}</div>`:''}
     <h3>1. Server</h3>`;
   if(!PUB.info)h+=`<form class="row" data-pform="connect"><input id="purl" type="url" placeholder="https://reports.example.com" value="${esc(PUB.url||M.publish?.url||'')}" style="min-width:320px" required><button class="btn pri" type="submit">Connect</button></form><p class="note">Run the just_bi server (see <b>server/README.md</b> in the repo) on any host, then enter its address.</p>`;
@@ -1975,7 +2017,7 @@ document.addEventListener('submit',async e=>{const f=e.target.closest('form[data
     if(f.dataset.pform==='login'){PUB.busy='Signing in…';render(true);const s=await srvApi(PUB.url,null,'/api/salts?u='+encodeURIComponent(v('pem'))),r=await srvApi(PUB.url,null,'/api/login','POST',{u:v('pem'),auth:await JBC.authProof(v('ppw'),s.saltAuth),remember:!!f.querySelector('#prem')?.checked});
       const priv=await JBC.unlock(v('ppw'),r.me.saltEnc,r.me.encPriv);await pubSignedIn(r,priv,!!f.querySelector('#prem')?.checked)}}
   catch(er){PUB.msg=er.name==='OperationError'?'That password is wrong':er.message}PUB.busy='';render(true)});
-function publishClick(a,d){switch(a){
+function publishClick(a,d){if(folderClick(a,d))return true;switch(a){
   case'pubdisc':Object.assign(PUB,{url:'',info:null,token:null,me:null,priv:null,tried:true});render(true);return true;
   case'pubout':pubSignOut();return true;
   case'pubinv':pubInvite([d.id]);return true;
@@ -1983,8 +2025,74 @@ function publishClick(a,d){switch(a){
   case'pubgrant':(async()=>{PUB.busy='Giving access…';render(true);try{const n=await grantPending(papi,PUB.me.id,PUB.priv);PUB.msg='Gave access to '+n+' file'+(n===1?'':'s')+'.';await pubRefresh()}catch(e){PUB.msg=e.message}PUB.busy='';render(true)})();return true;
   case'pubgo':doPublish(d.d==='all');return true;
   case'copylink2':copyText(d.v).then(()=>toast('Copied'));return true}return false}
-function publishChange(a,d,el){if(a==='pemail'){const u=S.users.find(x=>x.id===d.id);if(u){pushUndo('pemail');u.email=el.value.trim();dirty();render(true)}return true}
+function publishChange(a,d,el){if(folderChange(a,d,el))return true;if(a==='pemail'){const u=S.users.find(x=>x.id===d.id);if(u){pushUndo('pemail');u.email=el.value.trim();dirty();render(true)}return true}
   if(a==='pubembed'){R.pubEmbed=el.value;render(true);return true}return false}
+
+/* ---------- publish to a folder: no server, just files people open from a path or URL ---------- */
+function pubTargetHTML(){const t=M.publish?.target||'server';return`<h2 style="margin-top:0">Publish</h2><div class="tgt" role="radiogroup" aria-label="Publish to">
+  <button role="radio" data-a="pubtgt" data-v="folder" aria-checked="${t==='folder'}"><b>A folder</b><small>A network share, a OneDrive or SharePoint sync folder, or an intranet web folder. Nothing to install: people open index.html from the folder’s path or address.</small></button>
+  <button role="radio" data-a="pubtgt" data-v="server" aria-checked="${t==='server'}"><b>A just_bi server</b><small>Invitations, people choose their own passwords, version history, a Manage page and an activity log. Needs a host.</small></button></div>`}
+const FD=()=>{M.publish=M.publish||{};M.publish.folder=M.publish.folder||{path:'',link:'',mode:'signin'};M.publish.codes=M.publish.codes||{};return M.publish.folder};
+const CODE_ABC='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function newCode(){const r=crypto.getRandomValues(new Uint8Array(12));return[...r].map(x=>CODE_ABC[x%32]).join('').replace(/(.{4})(?!$)/g,'$1-')}
+async function makeCode(uid){const code=newCode(),a=await JBC.newAccount(code);M.publish.codes[uid]={code,pub:a.pub,encPriv:a.encPriv,saltEnc:a.saltEnc,at:new Date().toISOString()};dirty();return code}
+function folderLink(){const F=FD();if(F.link)return F.link;if(F.path)return F.path.replace(/[\\/]+$/,'')+(F.path.includes('/')&&!F.path.includes('\\')?'/':'\\')+'index.html';return PUB.dirName?PUB.dirName+'/index.html':''}
+function codeMail(u,c){const l=folderLink();return`mailto:${encodeURIComponent(u.email)}?subject=${encodeURIComponent('Your reports')}&body=${encodeURIComponent(`You can now view reports.\n\nOpen: ${l||'(the reports folder)'}\nSign in with your email address (${u.email}) and this sign-in code:\n\n${c}\n\nKeep the code private. It only unlocks the reports you are allowed to see.`)}`}
+function renderFolderPublish(){const F=FD(),open=F.mode==='open',blocks=dataBlocks(),nat=!!NATIVE?.writeFolder;
+  let h=`<div class="doc">${pubTargetHTML()}${PUB.busy?`<div class="banner">${esc(PUB.busy)}</div>`:''}${PUB.msg?`<div class="banner${/stopped|paused/i.test(PUB.msg)?' warn':''}">${esc(PUB.msg)}</div>`:''}
+    <h3>1. Folder</h3>${nat?`<div class="row"><input class="fpath" data-a="fpath" value="${esc(F.path)}" placeholder="\\\\fileserver\\Reports  or  C:\\Reports" aria-label="Folder to publish to"><button class="btn" data-a="fbrowse">Browse…</button></div>`
+      :`<div class="row"><button class="btn" data-a="fbrowse">${PUB.dir?'Change folder…':'Choose folder…'}</button>${PUB.dir?`<span>Publishing to <b>${esc(PUB.dir.name)}</b></span>`:''}</div><p class="note">Works in Edge and Chrome. In the Windows app you can type a network path instead.</p>`}
+    <label class="full" style="display:block;margin-top:10px">Address people will use <span class="note">(optional, used in the email: a path like \\\\fileserver\\Reports\\index.html, or a web address)</span><input class="fpath" data-a="flink" value="${esc(F.link)}" placeholder="${esc(folderLink()||'\\\\fileserver\\Reports\\index.html')}"></label>
+    <h3>2. Who can open it</h3>
+    <label class="radio"><input type="radio" name="fmode" data-a="fmode" value="signin"${open?'':' checked'}> <span><b>Each person signs in</b> with their email and a sign-in code. The data is encrypted; each person can unlock only the rows, columns and pages their roles allow.</span></label>
+    <label class="radio"><input type="radio" name="fmode" data-a="fmode" value="open"${open?' checked':''}> <span><b>Anyone who can open the folder</b>, with no sign-in. Everyone sees all the data and every page, so control access with the folder’s permissions.</span></label></div>`;
+  if(!open){const C=M.publish.codes;h+=`<div class="doc"><h3 style="margin-top:0">3. People and sign-in codes</h3><p class="note">People and roles come from <b>Security</b>. Everyone with an email address gets a sign-in code when you publish. Send it with <b>Email…</b>. Codes stay the same when you republish; <b>New code</b> replaces one (republish afterwards).</p>
+    <div class="scroll"><table class="gt"><thead><tr><th>Name</th><th>Email</th><th>Sees</th><th>Sign-in code</th><th></th></tr></thead><tbody>${S.users.map(u=>{const a=accessFor(u.id),c=C[u.id],show=PUB.show===u.id;
+      return`<tr><td>${esc(u.name)}</td><td><input class="pemail" data-a="pemail" data-id="${u.id}" type="email" value="${esc(u.email||'')}" placeholder="name@example.com"></td><td class="note">${a.none?'nothing (no role)':(a.rows==null?'all rows':[...a.rows].join(', '))+' · '+(a.pages==null?'all':a.pages.size)+' pages'}</td>
+        <td>${c?`<code>${show?esc(c.code):'••••-••••-••••'}</code>`:`<span class="note">${u.email?'made when you publish':'add an email first'}</span>`}</td>
+        <td class="row">${c?`<button class="btn sm" data-a="fshow" data-id="${u.id}">${show?'Hide':'Show'}</button><button class="btn sm" data-a="copylink2" data-v="${esc(c.code)}">Copy</button>${u.email?`<a class="btn sm" href="${esc(codeMail(u,c.code))}">Email…</a>`:''}<button class="btn sm" data-a="fnew" data-id="${u.id}">New code</button>`:''}</td></tr>`}).join('')}</tbody></table></div></div>`}
+  h+=`<div class="doc"><h3 style="margin-top:0">${open?3:4}. Publish</h3>${blocks.length?`<div class="banner warn"><b>Publishing is paused:</b> ${blocks.map(b=>esc(b.table)+' – '+esc(b.label)+': '+esc(b.msg)).join('; ')}.</div>`:''}
+    <p class="note">Writes <b>index.html</b> (the contents page), one shortcut page per report (e.g. <b>${esc(safeName(M.reports[0]?.name||'Report'))}.html</b>) for linking straight to a report, and a <b>files</b> folder with the ${open?'':'encrypted '}data. Republishing replaces them; anyone with the page open sees the new data when they reload.</p>
+    <div class="row"><button class="btn pri" data-a="fpub"${blocks.length||PUB.busy?' disabled':''}>Publish to folder</button>${nat&&F.path&&F.at?'<button class="btn" data-a="fopen">Open folder</button>':''}</div>
+    ${F.at?`<p class="note">Last published ${new Date(F.at).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}${F.path?' to '+esc(F.path):''}.</p>`:''}
+    <p class="note">Opening the page straight from a SharePoint or OneDrive <i>web</i> address won’t work, because SharePoint downloads .html files instead of showing them. Use a synced folder, a network share or an intranet web server.</p></div>`;
+  return h}
+async function folderWriter(){const F=FD();if(window.JB_TEST_WRITER)return window.JB_TEST_WRITER;
+  if(NATIVE?.writeFolder){if(!F.path){const p=await NATIVE.chooseFolder();if(!p)return null;F.path=p;dirty()}return files=>NATIVE.writeFolder({dir:F.path,files,clean:true})}
+  if(window.showDirectoryPicker){if(!PUB.dir){try{PUB.dir=await showDirectoryPicker({mode:'readwrite'});PUB.dirName=PUB.dir.name}catch(e){return null}}const root=PUB.dir;
+    return async files=>{const sub=await root.getDirectoryHandle('files',{create:true});for(const f of files){const[d,n]=f.name.startsWith('files/')?[sub,f.name.slice(6)]:[root,f.name];const w=await(await d.getFileHandle(n,{create:true})).createWritable();await w.write(f.text);await w.close()}}}
+  toast('Publishing to a folder needs the Windows app, or Edge or Chrome');return null}
+async function doFolderPublish(){const F=FD(),open=F.mode==='open';if(dataBlocks().length){toast('Fix the blocking data checks first');return}
+  const write=await folderWriter();if(!write)return;PUB.busy='Preparing…';PUB.msg='';render(true);
+  try{const src=await appSource();if(!src)throw Error('Publishing to a folder needs the Windows app or just_bi.html');
+    const people=S.users.filter(u=>u.email);if(!open)for(const u of people)if(!M.publish.codes[u.id]){PUB.busy='Making a sign-in code for '+u.name+'…';render(true);await makeCode(u.id)}
+    const saved=PUB.users;PUB.users=[];const plans=[datasetPlan(),...M.reports.map(reportPlan)],files=[];PUB.users=saved;
+    for(const pl of plans){const rep=M.reports.find(r=>'rp_'+r.id===pl.id);PUB.busy='Encrypting '+(rep?rep.name:'the dataset')+'…';render(true);const access={};
+      if(!open)for(const[u,secs]of Object.entries(pl.access)){const c=M.publish.codes[u];if(c&&people.some(x=>x.id===u))access[u]={pub:c.pub,secs}}
+      const{bytes}=await JBC.build({kind:rep?'report':'dataset',id:pl.id,name:rep?rep.name:M.name+' (data)',asOf:M.loadedAt||'',created:new Date().toISOString()},pl.sections,access,{plain:open});
+      files.push({name:'files/'+pl.id+'.js',text:`JB_FOLDER({kind:"file",id:${JSON.stringify(pl.id)},b64:"${JBC.b64(bytes)}"});`})}
+    const C=contentsPlan();C.wsid=M.dsId;C.plain=open;if(open)C.sections.forEach(s=>{s.tiles=s.tiles.filter(t=>!t.hidden);s.tiles.forEach(t=>delete t.users)});
+    files.push({name:'files/contents.js',text:'JB_FOLDER('+JSON.stringify({kind:'contents',...C}).replace(/</g,'\\u003c')+');'});
+    if(!open){const us=[];for(const u of people){const c=M.publish.codes[u.id];us.push({h:await JBC.sha256(new TextEncoder().encode(u.email.trim().toLowerCase())),id:u.id,name:u.name,saltEnc:c.saltEnc,encPriv:c.encPriv})}
+      files.push({name:'files/users.js',text:'JB_FOLDER('+JSON.stringify({kind:'users',users:us})+');'})}
+    files.push({name:'index.html',text:pageHTML(src,C.title||M.name,'window.JUSTBI_FOLDER={};','published locked')});
+    const used=new Set(['index']);for(const r of M.reports){let n=safeName(r.name);if(used.has(n.toLowerCase()))n+='-'+r.id.slice(-4);used.add(n.toLowerCase());const u=`index.html#/r/${r.id}/`;
+      files.push({name:n+'.html',text:`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${esc(r.name)}</title><meta http-equiv="refresh" content="0;url=${u}"></head><body><script>location.replace(${JSON.stringify(u)}+location.hash.replace(/^#\\/r\\/[^/]+\\//,''))<\/script><a href="${u}">Open ${esc(r.name)}</a></body></html>`})}
+    PUB.busy='Writing '+files.length+' files…';render(true);await write(files);F.at=new Date().toISOString();dirty();
+    PUB.msg=`Published ${M.reports.length} report${M.reports.length===1?'':'s'}${open?'':' for '+people.length+' '+(people.length===1?'person':'people')} to ${F.path||PUB.dirName||'the folder'}.${!open&&people.length<S.users.length?' People without an email address can’t sign in.':''}`}
+  catch(e){console.error(e);PUB.msg='Publishing stopped: '+e.message}PUB.busy='';render(true)}
+function folderClick(a,d){switch(a){
+  case'pubtgt':M.publish=M.publish||{};M.publish.target=d.v;dirty();render(true);return true;
+  case'fbrowse':(async()=>{const F=FD();if(NATIVE?.chooseFolder){const p=await NATIVE.chooseFolder(F.path);if(p){F.path=p;dirty()}}else if(window.showDirectoryPicker){try{PUB.dir=await showDirectoryPicker({mode:'readwrite'});PUB.dirName=PUB.dir.name}catch(e){}}render(true)})();return true;
+  case'fpub':doFolderPublish();return true;
+  case'fopen':NATIVE?.openPath(FD().path);return true;
+  case'fshow':PUB.show=PUB.show===d.id?null:d.id;render(true);return true;
+  case'fnew':(async()=>{const u=S.users.find(x=>x.id===d.id);if(!confirm(`Give ${u.name} a new sign-in code? Their old code stops working after you republish.`))return;PUB.busy='Making a new code…';render(true);await makeCode(d.id);PUB.busy='';PUB.show=d.id;PUB.msg='New code made for '+u.name+'. Publish again so it works, then send it to them.';render(true)})();return true}
+  return false}
+function folderChange(a,d,el){const F=FD();
+  if(a==='fpath'){F.path=el.value.trim();dirty();render(true);return true}
+  if(a==='flink'){F.link=el.value.trim();dirty();render(true);return true}
+  if(a==='fmode'){F.mode=el.value;dirty();render(true);return true}return false}
 
 </script>
 <script>
@@ -2000,35 +2108,105 @@ const page=id=>M.pages.find(p=>p.id===id);
 const selVis=()=>R.view==='report'&&R.edit?page(R.page)?.visuals.find(v=>v.id===R.editVis)||null:null;
 
 /* ================= sample project (fictional data) ================= */
-function sampleData(){let seed=7;const rnd=()=>{seed=(seed*1664525+1013904223)%4294967296;return seed/4294967296},pick=a=>a[Math.floor(rnd()*a.length)];
-  const REG=['Jersey','Guernsey','UK','Luxembourg'],SEC=['Funds','Banking','Private wealth','Real estate','Corporate'];
-  const PL=['Ashby','Belmont','Corbiere','Durrell','Elizabeth','Fauvic','Gorey','Havre','Island','Jubilee','Keppel','La Rocque','Orgueil','Noirmont','Ouaisne','Plemont','Queens','Rozel','St Aubin','Trinity','Union','Vinchelez','Westmount','Bouley','Archirondel','Greve','Portelet','Bonne Nuit','Le Hocq','Seymour','Grosnez','Sorel','Victoria','Anne Port','Ecrehous','Minquiers'],SUF=['Capital','Holdings','Trust','Partners','Group','Estates'];
-  const clients=PL.map((p,i)=>({ClientID:'C'+String(i+1).padStart(3,'0'),ClientName:p+' '+SUF[i%6],Region:REG[i<14?0:i<23?1:i<31?2:3],Sector:pick(SEC)}));
-  const services=[['S01','Fund formation','Funds',420],['S02','Fund administration','Funds',260],['S03','Corporate M&A','Corporate',450],['S04','Banking & finance','Finance',430],['S05','Trusts','Private client',330],['S06','Wills & estates','Private client',280],['S07','Property','Real estate',300],['S08','Litigation','Disputes',400]].map(([ServiceID,ServiceName,Practice,StdRate])=>({ServiceID,ServiceName,Practice,StdRate}));
+function sampleDataBike(){let seed=7;const rnd=()=>{seed=(seed*1664525+1013904223)%4294967296;return seed/4294967296},pick=a=>a[Math.floor(rnd()*a.length)];
+  /* a fictional bike retailer: every name and number here is made up */
+  const REG=['North','South','East','West'],SEG=['Retail','Club','Corporate','Rental','School'];
+  const NM=['Acorn','Bluebell','Copperfield','Driftwood','Elmstone','Foxglove','Granite','Hazel','Ironbridge','Juniper','Kestrel','Larch','Meadow','Nettle','Oakridge','Pebble','Quarry','Rowan','Saffron','Thistle','Umber','Valley','Willow','Yarrow','Amber','Birch','Cedar','Dune','Ember','Fern','Glen','Heron','Ivy','Jasper','Kite','Lark'],SUF=['Cycles','Sports','Tours','Fitness','Logistics','Studio'];
+  const customers=NM.map((p,i)=>({CustomerID:'C'+String(i+1).padStart(3,'0'),CustomerName:p+' '+SUF[i%6],Region:REG[i<14?0:i<23?1:i<31?2:3],Segment:pick(SEG)}));
+  const products=[['P01','Road bike','Road bikes',1200],['P02','Gravel bike','Road bikes',1400],['P03','Mountain bike','Mountain bikes',1500],['P04','Kids bike','Mountain bikes',350],['P05','City e-bike','E-bikes',2200],['P06','Cargo e-bike','E-bikes',3800],['P07','Helmets and lights','Accessories',90],['P08','Service plan','Servicing',180]].map(([ProductID,ProductName,Category,ListPrice])=>({ProductID,ProductName,Category,ListPrice}));
+  const sales=[],wt=customers.map(()=>0.4+rnd()*1.6);let id=1;
+  for(let m=0;m<23;m++){const y=2025+Math.floor(m/12),mo=m%12;customers.forEach((c,ci)=>{const n=Math.floor(rnd()*4);for(let k=0;k<n;k++){const p=pick(products),day=1+Math.floor(rnd()*28);
+    const units=Math.max(1,Math.round((1+rnd()*4)*wt[ci])),price=p.ListPrice*(y===2026?1.05:1)*(0.85+rnd()*0.3),amount=Math.round(units*price),cost=Math.round(amount*(0.45+rnd()*0.3));
+    sales.push({OrderID:id++,Date:`${y}-${String(mo+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`,CustomerID:c.CustomerID,ProductID:p.ProductID,Units:units,Amount:amount,Cost:cost})}})}
+  const tg={'Road bikes':[1250,1310],'Mountain bikes':[1050,1100],'E-bikes':[2900,3050],Accessories:[85,90],Servicing:[170,180]},targets=[];
+  for(const y of[2025,2026])for(const[c,r]of Object.entries(tg))targets.push({Year:y,Category:c,TargetPrice:r[y-2025]});
+  return{sales,customers,products,targets}}
+function loadSampleBike(){const d=sampleDataBike();M=blankModel();M.name='Bike shop sample';M.layout={};
+  addTable('Sales',d.sales,{src:'Sales.csv'});addTable('Customers',d.customers,{src:'Customers.csv'});addTable('Products',d.products,{src:'Products.csv'});addTable('Targets',d.targets,{src:'Targets.csv'});
+  M.rels=[{from:{table:'Sales',cols:['CustomerID']},to:{table:'Customers',cols:['CustomerID']}},{from:{table:'Sales',cols:['ProductID']},to:{table:'Products',cols:['ProductID']}},{from:{table:'Sales',cols:['Year','Category']},to:{table:'Targets',cols:['Year','Category']}}].map(normRel);ensureDateTable();M.rels=M.rels.map(normRel);
+  M.calcs=[{table:'Sales',name:'Price',expr:'DIVIDE([Amount], [Units])'},{table:'Sales',name:'Size',expr:'IF([Amount] >= 5000, "Large", "Standard")'},{table:'Sales',name:'Category',expr:'RELATED(Products[Category])'},{table:'Sales',name:'Year',expr:'YEAR([Date])'},{table:'Sales',name:'TargetSales',expr:'[Units] * RELATED(Targets[TargetPrice])'}];
+  M.measures=[['Total Sales','SUM(Sales[Amount])','money'],['Units','SUM(Sales[Units])','num'],['Avg Price','DIVIDE([Total Sales], [Units])','money'],['Sales PY','CALCULATE([Total Sales], SAMEPERIODLASTYEAR(Date[Date]))','money'],['Sales vs PY %','DIVIDE([Total Sales] - [Sales PY], [Sales PY])','pct'],['Sales YTD','CALCULATE([Total Sales], DATESYTD(Date[Date]))','money'],['Active Customers','DISTINCTCOUNT(Sales[CustomerID])','num'],['Cost','SUM(Sales[Cost])','money'],['Margin','[Total Sales] - [Cost]','money'],['Margin %','DIVIDE([Margin], [Total Sales])','pct'],['Margin Target','0.4','pct'],['Share of Sales','DIVIDE([Total Sales], CALCULATE([Total Sales], ALL(Customers)))','pct'],['Large Orders','CALCULATE(COUNTROWS(Sales), Sales[Size] = "Large")','num'],['Target Sales','SUM(Sales[TargetSales])','money']].map(([name,expr,fmt])=>({name,expr,fmt}));
+  const Y='Date[Year]',txt=(id,t,x,w)=>({id,type:'text',text:t,x,y:8,w,h:76,fmt:{textSize:14}}),card=(id,m,x,w,extra={})=>({id,type:'card',measure:m,x,y:96,w,h:110,pw:2,...extra});
+  M.pages=[
+   {id:'overview',name:'Overview',cw:1280,ch:720,fmt:{},visuals:[txt('t0','# Sales overview\nFictional bike shop sales · [Active Customers] active customers',16,560),
+    {id:'s1',type:'slicer',field:Y,style:'buttons',x:600,y:8,w:300,h:80},{id:'s2',type:'slicer',field:'Customers[Region]',style:'dropdown',x:916,y:8,w:348,h:80},
+    card('c1','Total Sales',16,302,{cmp:'Sales vs PY %'}),card('c2','Units',334,302),card('c3','Avg Price',652,302),card('c4','Margin %',970,294),
+    {id:'l1',type:'line',field:'Date[Month]',measures:['Total Sales','Sales PY'],title:'Sales by month against last year',tooltip:'tips:tb2',x:16,y:222,w:760,h:240},
+    {id:'p1',type:'pie',field:'Sales[Category]',measure:'Total Sales',title:'Sales by category',tooltip:'tips:tb1',x:792,y:222,w:472,h:240,fmt:{legendPos:'right'}},
+    {id:'k1',type:'column',field:'Customers[Region]',legend:'Sales[Category]',measures:['Total Sales'],stacked:true,sort:'value',title:'Sales by region and category',x:16,y:478,w:620,h:226},
+    {id:'b3',type:'bar',field:'Customers[Segment]',measures:['Units'],title:'Units by segment',x:652,y:478,w:612,h:226}]},
+   {id:'customers',name:'Customer detail',cw:1280,ch:720,fmt:{},visuals:[txt('t0','# Customer detail\nClick a customer name to open its profile.',16,500),
+    {id:'s1',type:'slicer',field:Y,style:'buttons',x:540,y:8,w:300,h:80},{id:'s3',type:'slicer',field:'Products[Category]',style:'dropdown',x:856,y:8,w:408,h:80},
+    {id:'t1',type:'table',cols:['Customers[CustomerName]','Customers[Region]','Customers[Segment]'],measures:['Total Sales','Units','Avg Price','Share of Sales','Margin %'],drill:'profile',tooltip:'tips:tb3',title:'Customers, largest first',x:16,y:96,w:820,h:608,fmt:{cf:'bars',cfMeasure:'Total Sales',band:true}},
+    {id:'sc',type:'scatter',field:'Customers[CustomerName]',xMeasure:'Units',yMeasure:'Total Sales',sizeMeasure:'Large Orders',tooltip:'tips:tb3',title:'Units against sales by customer',x:852,y:96,w:412,h:300},
+    {id:'tm',type:'treemap',field:'Customers[Segment]',measure:'Total Sales',title:'Sales by sector',x:852,y:412,w:412,h:292}]},
+   {id:'manager',name:'Manager pack',cw:1280,ch:900,fmt:{},visuals:[txt('t0','# Manager pack\nMargin, targets and performance',16,500),
+    {id:'s1',type:'slicer',field:'Date[Date]',style:'relative',title:'Period',x:540,y:8,w:360,h:84},
+    {id:'kp',type:'kpi',measure:'Total Sales',target:'Target Sales',trend:'Date[YearMonth]',title:'Sales against target',x:16,y:100,w:400,h:170},
+    {id:'g1',type:'gauge',measure:'Margin %',target:'Margin Target',title:'Margin',x:432,y:100,w:300,h:170,fmt:{gaugeMax:'0.6'}},
+    {id:'mc',type:'multicard',measures:['Cost','Margin','Large Orders'],x:748,y:100,w:516,h:170},
+    {id:'w1',type:'waterfall',field:'Sales[Category]',measure:'Margin',sort:'value',tooltip:'tips:tb1',title:'Margin by category',x:16,y:286,w:620,h:290},
+    {id:'cb',type:'combo',field:'Date[Quarter]',measures:['Total Sales'],lineMeasures:['Margin %'],secondary:true,title:'Sales and margin % by quarter',x:16,y:592,w:620,h:290},
+    {id:'mx',type:'matrix',field:'Products[ProductName]',legend:'Date[Year]',measures:['Total Sales','Margin %'],title:'Products by year',x:652,y:286,w:612,h:596,fmt:{cf:'scale',cfMeasure:'Total Sales'}}]},
+   {id:'tips',name:'Tooltips',hidden:true,tooltip:true,cw:1280,ch:720,fmt:{},visuals:[
+    {id:'tb1',type:'block',title:'Category detail',x:16,y:16,w:440,h:328,z:-1},{id:'tb1a',type:'card',measure:'Total Sales',cmp:'Sales vs PY %',x:28,y:56,w:200,h:96},{id:'tb1b',type:'card',measure:'Margin %',x:244,y:56,w:200,h:96},
+    {id:'tb1c',type:'bar',field:'Products[ProductName]',measures:['Total Sales'],title:'By product',x:28,y:164,w:416,h:168},
+    {id:'tb2',type:'block',title:'Month detail',x:472,y:16,w:440,h:328,z:-1},{id:'tb2a',type:'card',measure:'Total Sales',cmp:'Sales vs PY %',x:484,y:56,w:200,h:96},{id:'tb2b',type:'card',measure:'Active Customers',x:700,y:56,w:200,h:96},
+    {id:'tb2c',type:'column',field:'Customers[Region]',measures:['Total Sales'],title:'By region',x:484,y:164,w:416,h:168},
+    {id:'tb3',type:'block',title:'Customer snapshot',x:16,y:360,w:440,h:328,z:-1},{id:'tb3a',type:'card',measure:'Total Sales',x:28,y:400,w:200,h:96},{id:'tb3b',type:'card',measure:'Units',x:244,y:400,w:200,h:96},
+    {id:'tb3c',type:'line',field:'Date[Month]',measures:['Total Sales'],title:'By month',x:28,y:508,w:416,h:168}]},
+   {id:'profile',name:'Customer profile',hidden:true,cw:1280,ch:540,fmt:{},visuals:[txt('t0','# Customer profile',16,600),{id:'s1',type:'slicer',field:Y,style:'buttons',x:640,y:8,w:300,h:80},
+    card('c1','Total Sales',16,302,{cmp:'Sales vs PY %'}),card('c2','Units',334,302),card('c3','Avg Price',652,302),card('c4','Large Orders',970,294),
+    {id:'a1',type:'area',field:'Date[Month]',measures:['Total Sales','Sales PY'],title:'Sales by month against last year',x:16,y:222,w:760,h:300},
+    {id:'b1',type:'bar',field:'Products[ProductName]',measures:['Total Sales'],title:'Sales by product',x:792,y:222,w:472,h:300}]}];
+  S={col:'Customers[Region]',users:[['sophie','Sophie Clarke'],['tom','Tom Hughes'],['amy','Amy Chen'],['raj','Raj Mehta'],['marie','Marie Novak']].map(([id,name])=>({id,name})),
+    groups:['Managers','Finance','North stores','South stores','East stores','West stores'],
+    member:{sophie:new Set(['Managers']),tom:new Set(['North stores']),amy:new Set(['South stores']),raj:new Set(['Finance']),marie:new Set(['West stores','North stores'])},
+    map:{'North stores':new Set(['North']),'South stores':new Set(['South']),'East stores':new Set(['East']),'West stores':new Set(['West'])},
+    roles:[{id:'r1',name:'Full access',groups:new Set(['Managers']),rows:'all',fixed:new Set(),pages:new Set(['overview','customers','manager','profile','margin']),hidden:new Set()},
+      {id:'r2',name:'Office',groups:new Set(['North stores','South stores','East stores','West stores']),rows:'map',fixed:new Set(),pages:new Set(['overview','customers','profile']),hidden:new Set(['Sales[Cost]'])},
+      {id:'r3',name:'Finance',groups:new Set(['Finance']),rows:'all',fixed:new Set(),pages:new Set(['overview','manager','margin']),hidden:new Set(['Customers[Segment]'])}],revoked:new Set()};
+  sampleWorkspaceBike();samplePrepBike();resetView();R.order={};R.filePath=null;computeCalcs();everyPage().forEach(P=>P.visuals.forEach(v=>{v.fmt=v.fmt||{};normVis(v)}));
+  for(const p of['overview','customers','profile','margin'])R.slicers[p]={s1:{vals:new Set(['2026'])}}}
+function sampleWorkspaceBike(){M.loadedAt=new Date().toISOString();M.reports=null;M.contents=null;ensureWorkspace();const r1=curRep();r1.id=M.cur='rep_sales';r1.name='Sales report';r1.desc='Sales, units and prices by customer, category and month.';
+  const th=JSON.parse(JSON.stringify(M.theme)),pg={id:'margin',name:'Margin review',cw:1280,ch:720,fmt:{},visuals:[{id:'mt',type:'text',text:'# Margin review\nCost and margin by category · [Active Customers] active customers',x:16,y:8,w:560,h:76,fmt:{textSize:14}},
+    {id:'s1',type:'slicer',field:'Date[Year]',style:'buttons',x:600,y:8,w:300,h:80},{id:'s2',type:'slicer',field:'Sales[Category]',style:'dropdown',x:916,y:8,w:348,h:80},
+    {id:'m1',type:'card',measure:'Margin',x:16,y:96,w:410,h:110,pw:2},{id:'m2',type:'gauge',measure:'Margin %',target:'Margin Target',x:442,y:96,w:410,h:110,pw:2},{id:'m3',type:'card',measure:'Cost',x:868,y:96,w:396,h:110,pw:2},
+    {id:'m4',type:'bar',field:'Sales[Category]',measures:['Margin'],sort:'value',title:'Margin by category',x:16,y:222,w:620,h:482},
+    {id:'m5',type:'line',field:'Date[Month]',measures:['Margin %','Margin Target'],title:'Margin % by month',x:652,y:222,w:612,h:236},
+    {id:'m6',type:'table',cols:['Products[ProductName]'],measures:['Total Sales','Cost','Margin','Margin %'],title:'Margin by product',x:652,y:474,w:612,h:230,fmt:{cf:'scale',cfMeasure:'Margin %',band:true}}]};
+  M.reports.push({id:'rep_margin',name:'Margin review',desc:'Cost, margin and margin % against target, by category and product.',theme:th,pages:[pg]});
+  M.contents={title:'Sales and margin reports',sections:[{id:'sec_sales',name:'Sales',tiles:[{id:'t_sales',report:r1.id,page:'',title:'',desc:''},{id:'t_ebike',report:r1.id,page:'customers',title:'E-bike customers this year',desc:'Customer detail for e-bikes in 2026.',filters:{s1:{vals:['2026']},s3:{vals:['E-bikes']}}},{id:'t_pp',report:r1.id,page:'manager',title:'Manager pack',desc:'KPIs, targets and the sales bridge for managers.'}]},{id:'sec_fin',name:'Finance',tiles:[{id:'t_mr',report:'rep_margin',page:'',title:'',desc:''}]}]}}
+function sampleDataLaw(){let seed=11;const rnd=()=>{seed=(seed*1664525+1013904223)%4294967296;return seed/4294967296},pick=a=>a[Math.floor(rnd()*a.length)];
+  /* a fictional law firm: every name, place and number here is made up */
+  const OFF=['Kingsmere','Hollowbridge','Eastmarsh','Westhaven'],SEC=['Financial services','Technology','Retail','Healthcare','Energy'];
+  const NM=['Ashworth','Barrington','Calloway','Denholm','Ellison','Fairbairn','Garside','Hartley','Ingram','Jarvis','Kendrick','Lockwood','Marlow','Newbold','Oakley','Pemberton','Quayle','Radcliffe','Sheldon','Thornton','Underwood','Vickers','Whitmore','Yardley','Aldridge','Bramwell','Crossley','Drayton','Eastwood','Fenwick','Gilmore','Holloway','Ibbotson','Kirkby','Langley','Merriman'],SUF=['Holdings','Capital','Group','Partners','Ltd','Trust'];
+  const clients=NM.map((p,i)=>({ClientID:'C'+String(i+1).padStart(3,'0'),ClientName:p+' '+SUF[i%6],Office:OFF[i<14?0:i<23?1:i<31?2:3],Sector:pick(SEC)}));
+  const services=[['S01','Mergers & acquisitions','Corporate',450],['S02','Company secretarial','Corporate',220],['S03','Lending','Banking & finance',430],['S04','Restructuring','Banking & finance',470],['S05','Commercial property','Real estate',320],['S06','Employment advice','Employment',300],['S07','Litigation','Disputes',400],['S08','Wills & trusts','Private client',290]].map(([ServiceID,ServiceName,Practice,StdRate])=>({ServiceID,ServiceName,Practice,StdRate}));
   const fees=[],wt=clients.map(()=>0.4+rnd()*1.6);let id=1;
   for(let m=0;m<23;m++){const y=2025+Math.floor(m/12),mo=m%12;clients.forEach((c,ci)=>{const n=Math.floor(rnd()*4);for(let k=0;k<n;k++){const s=pick(services),day=1+Math.floor(rnd()*28);
-    const hrs=Math.round((2+rnd()*26)*wt[ci]*2)/2+0.5,rate=s.StdRate*(y===2026?1.07:1)*(0.85+rnd()*0.3),fee=Math.round(hrs*rate),cost=Math.round(fee*(0.45+rnd()*0.3));
+    const hrs=Math.round((2+rnd()*26)*wt[ci]*2)/2+0.5,rate=s.StdRate*(y===2026?1.06:1)*(0.85+rnd()*0.3),fee=Math.round(hrs*rate),cost=Math.round(fee*(0.45+rnd()*0.3));
     fees.push({FeeID:id++,Date:`${y}-${String(mo+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`,ClientID:c.ClientID,ServiceID:s.ServiceID,Hours:hrs,Fee:fee,Cost:cost})}})}
-  const rc={Funds:[360,385],Corporate:[440,470],Finance:[420,450],'Private client':[300,320],'Real estate':[290,310],Disputes:[390,415]},ratecard=[];
+  const rc={Corporate:[380,405],'Banking & finance':[430,460],'Real estate':[300,320],Employment:[290,305],Disputes:[390,415],'Private client':[280,300]},ratecard=[];
   for(const y of[2025,2026])for(const[p,r]of Object.entries(rc))ratecard.push({Year:y,Practice:p,TargetRate:r[y-2025]});
   return{fees,clients,services,ratecard}}
-function loadSample(){const d=sampleData();M=blankModel();M.name='Fees sample';M.layout={};
+function loadSampleLaw(){const d=sampleDataLaw();M=blankModel();M.name='Law firm sample';M.layout={};
   addTable('Fees',d.fees,{src:'Fees.csv'});addTable('Clients',d.clients,{src:'Clients.csv'});addTable('Services',d.services,{src:'Services.csv'});addTable('RateCard',d.ratecard,{src:'RateCard.csv'});
   M.rels=[{from:{table:'Fees',cols:['ClientID']},to:{table:'Clients',cols:['ClientID']}},{from:{table:'Fees',cols:['ServiceID']},to:{table:'Services',cols:['ServiceID']}},{from:{table:'Fees',cols:['Year','Practice']},to:{table:'RateCard',cols:['Year','Practice']}}].map(normRel);ensureDateTable();M.rels=M.rels.map(normRel);
   M.calcs=[{table:'Fees',name:'Rate',expr:'DIVIDE([Fee], [Hours])'},{table:'Fees',name:'Size',expr:'IF([Fee] >= 5000, "Large", "Standard")'},{table:'Fees',name:'Practice',expr:'RELATED(Services[Practice])'},{table:'Fees',name:'Year',expr:'YEAR([Date])'},{table:'Fees',name:'RateCardFee',expr:'[Hours] * RELATED(RateCard[TargetRate])'}];
   M.measures=[['Total Fees','SUM(Fees[Fee])','money'],['Hours','SUM(Fees[Hours])','num'],['Avg Rate','DIVIDE([Total Fees], [Hours])','money'],['Fees PY','CALCULATE([Total Fees], SAMEPERIODLASTYEAR(Date[Date]))','money'],['Fees vs PY %','DIVIDE([Total Fees] - [Fees PY], [Fees PY])','pct'],['Fees YTD','CALCULATE([Total Fees], DATESYTD(Date[Date]))','money'],['Active Clients','DISTINCTCOUNT(Fees[ClientID])','num'],['Cost','SUM(Fees[Cost])','money'],['Margin','[Total Fees] - [Cost]','money'],['Margin %','DIVIDE([Margin], [Total Fees])','pct'],['Margin Target','0.4','pct'],['Share of Fees','DIVIDE([Total Fees], CALCULATE([Total Fees], ALL(Clients)))','pct'],['Large Matters','CALCULATE(COUNTROWS(Fees), Fees[Size] = "Large")','num'],['Rate Card Fees','SUM(Fees[RateCardFee])','money']].map(([name,expr,fmt])=>({name,expr,fmt}));
   const Y='Date[Year]',txt=(id,t,x,w)=>({id,type:'text',text:t,x,y:8,w,h:76,fmt:{textSize:14}}),card=(id,m,x,w,extra={})=>({id,type:'card',measure:m,x,y:96,w,h:110,pw:2,...extra});
   M.pages=[
-   {id:'overview',name:'Overview',cw:1280,ch:720,fmt:{},visuals:[txt('t0','# Fees overview\nFictional law-firm fees · [Active Clients] active clients',16,560),
-    {id:'s1',type:'slicer',field:Y,style:'buttons',x:600,y:8,w:300,h:80},{id:'s2',type:'slicer',field:'Clients[Region]',style:'dropdown',x:916,y:8,w:348,h:80},
+   {id:'overview',name:'Overview',cw:1280,ch:720,fmt:{},visuals:[txt('t0','# Fees overview\nFictional law firm fees · [Active Clients] active clients',16,560),
+    {id:'s1',type:'slicer',field:Y,style:'buttons',x:600,y:8,w:300,h:80},{id:'s2',type:'slicer',field:'Clients[Office]',style:'dropdown',x:916,y:8,w:348,h:80},
     card('c1','Total Fees',16,302,{cmp:'Fees vs PY %'}),card('c2','Hours',334,302),card('c3','Avg Rate',652,302),card('c4','Margin %',970,294),
     {id:'l1',type:'line',field:'Date[Month]',measures:['Total Fees','Fees PY'],title:'Fees by month against last year',tooltip:'tips:tb2',x:16,y:222,w:760,h:240},
     {id:'p1',type:'pie',field:'Fees[Practice]',measure:'Total Fees',title:'Fees by practice',tooltip:'tips:tb1',x:792,y:222,w:472,h:240,fmt:{legendPos:'right'}},
-    {id:'k1',type:'column',field:'Clients[Region]',legend:'Fees[Practice]',measures:['Total Fees'],stacked:true,sort:'value',title:'Fees by region and practice',x:16,y:478,w:620,h:226},
+    {id:'k1',type:'column',field:'Clients[Office]',legend:'Fees[Practice]',measures:['Total Fees'],stacked:true,sort:'value',title:'Fees by office and practice',x:16,y:478,w:620,h:226},
     {id:'b3',type:'bar',field:'Clients[Sector]',measures:['Hours'],title:'Hours by sector',x:652,y:478,w:612,h:226}]},
    {id:'clients',name:'Client detail',cw:1280,ch:720,fmt:{},visuals:[txt('t0','# Client detail\nClick a client name to open its profile.',16,500),
     {id:'s1',type:'slicer',field:Y,style:'buttons',x:540,y:8,w:300,h:80},{id:'s3',type:'slicer',field:'Services[Practice]',style:'dropdown',x:856,y:8,w:408,h:80},
-    {id:'t1',type:'table',cols:['Clients[ClientName]','Clients[Region]','Clients[Sector]'],measures:['Total Fees','Hours','Avg Rate','Share of Fees','Margin %'],drill:'profile',tooltip:'tips:tb3',title:'Clients, largest first',x:16,y:96,w:820,h:608,fmt:{cf:'bars',cfMeasure:'Total Fees',band:true}},
+    {id:'t1',type:'table',cols:['Clients[ClientName]','Clients[Office]','Clients[Sector]'],measures:['Total Fees','Hours','Avg Rate','Share of Fees','Margin %'],drill:'profile',tooltip:'tips:tb3',title:'Clients, largest first',x:16,y:96,w:820,h:608,fmt:{cf:'bars',cfMeasure:'Total Fees',band:true}},
     {id:'sc',type:'scatter',field:'Clients[ClientName]',xMeasure:'Hours',yMeasure:'Total Fees',sizeMeasure:'Large Matters',tooltip:'tips:tb3',title:'Hours against fees by client',x:852,y:96,w:412,h:300},
     {id:'tm',type:'treemap',field:'Clients[Sector]',measure:'Total Fees',title:'Fees by sector',x:852,y:412,w:412,h:292}]},
    {id:'partner',name:'Partner pack',cw:1280,ch:900,fmt:{},visuals:[txt('t0','# Partner pack\nMargin, rate card and performance',16,500),
@@ -2043,23 +2221,23 @@ function loadSample(){const d=sampleData();M=blankModel();M.name='Fees sample';M
     {id:'tb1',type:'block',title:'Practice detail',x:16,y:16,w:440,h:328,z:-1},{id:'tb1a',type:'card',measure:'Total Fees',cmp:'Fees vs PY %',x:28,y:56,w:200,h:96},{id:'tb1b',type:'card',measure:'Margin %',x:244,y:56,w:200,h:96},
     {id:'tb1c',type:'bar',field:'Services[ServiceName]',measures:['Total Fees'],title:'By service',x:28,y:164,w:416,h:168},
     {id:'tb2',type:'block',title:'Month detail',x:472,y:16,w:440,h:328,z:-1},{id:'tb2a',type:'card',measure:'Total Fees',cmp:'Fees vs PY %',x:484,y:56,w:200,h:96},{id:'tb2b',type:'card',measure:'Active Clients',x:700,y:56,w:200,h:96},
-    {id:'tb2c',type:'column',field:'Clients[Region]',measures:['Total Fees'],title:'By region',x:484,y:164,w:416,h:168},
+    {id:'tb2c',type:'column',field:'Clients[Office]',measures:['Total Fees'],title:'By office',x:484,y:164,w:416,h:168},
     {id:'tb3',type:'block',title:'Client snapshot',x:16,y:360,w:440,h:328,z:-1},{id:'tb3a',type:'card',measure:'Total Fees',x:28,y:400,w:200,h:96},{id:'tb3b',type:'card',measure:'Hours',x:244,y:400,w:200,h:96},
     {id:'tb3c',type:'line',field:'Date[Month]',measures:['Total Fees'],title:'By month',x:28,y:508,w:416,h:168}]},
    {id:'profile',name:'Client profile',hidden:true,cw:1280,ch:540,fmt:{},visuals:[txt('t0','# Client profile',16,600),{id:'s1',type:'slicer',field:Y,style:'buttons',x:640,y:8,w:300,h:80},
     card('c1','Total Fees',16,302,{cmp:'Fees vs PY %'}),card('c2','Hours',334,302),card('c3','Avg Rate',652,302),card('c4','Large Matters',970,294),
     {id:'a1',type:'area',field:'Date[Month]',measures:['Total Fees','Fees PY'],title:'Fees by month against last year',x:16,y:222,w:760,h:300},
     {id:'b1',type:'bar',field:'Services[ServiceName]',measures:['Total Fees'],title:'Fees by service',x:792,y:222,w:472,h:300}]}];
-  S={col:'Clients[Region]',users:[['sophie','Sophie Le Brun'],['tom','Tom Renouf'],['amy','Amy Ozanne'],['raj','Raj Patel'],['marie','Marie Dupont']].map(([id,name])=>({id,name})),
-    groups:['Partners','Finance','Jersey Office','Guernsey Office','UK Office','Luxembourg Office'],
-    member:{sophie:new Set(['Partners']),tom:new Set(['Jersey Office']),amy:new Set(['Guernsey Office']),raj:new Set(['Finance']),marie:new Set(['Luxembourg Office','Jersey Office'])},
-    map:{'Jersey Office':new Set(['Jersey']),'Guernsey Office':new Set(['Guernsey']),'UK Office':new Set(['UK']),'Luxembourg Office':new Set(['Luxembourg'])},
+  S={col:'Clients[Office]',users:[['sophie','Sophie Clarke'],['tom','Tom Hughes'],['amy','Amy Walsh'],['raj','Raj Mehta'],['marie','Marie Collins']].map(([id,name])=>({id,name})),
+    groups:['Partners','Finance','Kingsmere office','Hollowbridge office','Eastmarsh office','Westhaven office'],
+    member:{sophie:new Set(['Partners']),tom:new Set(['Kingsmere office']),amy:new Set(['Hollowbridge office']),raj:new Set(['Finance']),marie:new Set(['Westhaven office','Kingsmere office'])},
+    map:{'Kingsmere office':new Set(['Kingsmere']),'Hollowbridge office':new Set(['Hollowbridge']),'Eastmarsh office':new Set(['Eastmarsh']),'Westhaven office':new Set(['Westhaven'])},
     roles:[{id:'r1',name:'Full access',groups:new Set(['Partners']),rows:'all',fixed:new Set(),pages:new Set(['overview','clients','partner','profile','margin']),hidden:new Set()},
-      {id:'r2',name:'Office',groups:new Set(['Jersey Office','Guernsey Office','UK Office','Luxembourg Office']),rows:'map',fixed:new Set(),pages:new Set(['overview','clients','profile']),hidden:new Set(['Fees[Cost]'])},
+      {id:'r2',name:'Office',groups:new Set(['Kingsmere office','Hollowbridge office','Eastmarsh office','Westhaven office']),rows:'map',fixed:new Set(),pages:new Set(['overview','clients','profile']),hidden:new Set(['Fees[Cost]'])},
       {id:'r3',name:'Finance',groups:new Set(['Finance']),rows:'all',fixed:new Set(),pages:new Set(['overview','partner','margin']),hidden:new Set(['Clients[Sector]'])}],revoked:new Set()};
-  sampleWorkspace();samplePrep();resetView();R.order={};R.filePath=null;computeCalcs();everyPage().forEach(P=>P.visuals.forEach(v=>{v.fmt=v.fmt||{};normVis(v)}));
+  sampleWorkspaceLaw();samplePrepLaw();resetView();R.order={};R.filePath=null;computeCalcs();everyPage().forEach(P=>P.visuals.forEach(v=>{v.fmt=v.fmt||{};normVis(v)}));
   for(const p of['overview','clients','profile','margin'])R.slicers[p]={s1:{vals:new Set(['2026'])}}}
-function sampleWorkspace(){M.loadedAt=new Date().toISOString();M.reports=null;M.contents=null;ensureWorkspace();const r1=curRep();r1.id=M.cur='rep_fees';r1.name='Fees report';r1.desc='Fees, hours and rates by client, practice and month.';
+function sampleWorkspaceLaw(){M.loadedAt=new Date().toISOString();M.reports=null;M.contents=null;ensureWorkspace();const r1=curRep();r1.id=M.cur='rep_fees';r1.name='Fees report';r1.desc='Fees, hours and rates by client, practice and month.';
   const th=JSON.parse(JSON.stringify(M.theme)),pg={id:'margin',name:'Margin review',cw:1280,ch:720,fmt:{},visuals:[{id:'mt',type:'text',text:'# Margin review\nCost and margin by practice · [Active Clients] active clients',x:16,y:8,w:560,h:76,fmt:{textSize:14}},
     {id:'s1',type:'slicer',field:'Date[Year]',style:'buttons',x:600,y:8,w:300,h:80},{id:'s2',type:'slicer',field:'Fees[Practice]',style:'dropdown',x:916,y:8,w:348,h:80},
     {id:'m1',type:'card',measure:'Margin',x:16,y:96,w:410,h:110,pw:2},{id:'m2',type:'gauge',measure:'Margin %',target:'Margin Target',x:442,y:96,w:410,h:110,pw:2},{id:'m3',type:'card',measure:'Cost',x:868,y:96,w:396,h:110,pw:2},
@@ -2067,7 +2245,8 @@ function sampleWorkspace(){M.loadedAt=new Date().toISOString();M.reports=null;M.
     {id:'m5',type:'line',field:'Date[Month]',measures:['Margin %','Margin Target'],title:'Margin % by month',x:652,y:222,w:612,h:236},
     {id:'m6',type:'table',cols:['Services[ServiceName]'],measures:['Total Fees','Cost','Margin','Margin %'],title:'Margin by service',x:652,y:474,w:612,h:230,fmt:{cf:'scale',cfMeasure:'Margin %',band:true}}]};
   M.reports.push({id:'rep_margin',name:'Margin review',desc:'Cost, margin and margin % against target, by practice and service.',theme:th,pages:[pg]});
-  M.contents={title:'Fees and margin reports',sections:[{id:'sec_fees',name:'Fees',tiles:[{id:'t_fees',report:r1.id,page:'',title:'',desc:''},{id:'t_fund',report:r1.id,page:'clients',title:'Funds clients this year',desc:'Client detail for the Funds practice in 2026.',filters:{s1:{vals:['2026']},s3:{vals:['Funds']}}},{id:'t_pp',report:r1.id,page:'partner',title:'Partner pack',desc:'KPIs, rate card and the fee bridge for partners.'}]},{id:'sec_fin',name:'Finance',tiles:[{id:'t_mr',report:'rep_margin',page:'',title:'',desc:''}]}]}}
+  M.contents={title:'Fees and margin reports',sections:[{id:'sec_fees',name:'Fees',tiles:[{id:'t_fees',report:r1.id,page:'',title:'',desc:''},{id:'t_corp',report:r1.id,page:'clients',title:'Corporate clients this year',desc:'Client detail for the Corporate practice in 2026.',filters:{s1:{vals:['2026']},s3:{vals:['Corporate']}}},{id:'t_pp',report:r1.id,page:'partner',title:'Partner pack',desc:'KPIs, rate card and the fee bridge for partners.'}]},{id:'sec_fin',name:'Finance',tiles:[{id:'t_mr',report:'rep_margin',page:'',title:'',desc:''}]}]}}
+function loadSample(kind){(kind==='bike'?loadSampleBike:loadSampleLaw)()}
 function normVis(v){const ms=M.measures.map(m=>m.name),m0=ms[0]||'',cols=allCols(),c0=cols.find(c=>!/(ID|Id|_id|Key)\]$/.test(c)&&!/^Date\[/.test(c))||cols[0]||'',date=cols.includes('Date[Month]')?'Date[Month]':c0;
   if(['card','gauge','kpi','pie','treemap','funnel','waterfall'].includes(v.type)&&!v.measure)v.measure=(v.measures||[])[0]||m0;
   if(['bar','column','line','area','combo','multicard','matrix','table'].includes(v.type)&&!(v.measures||[]).length)v.measures=[v.measure||m0].filter(Boolean);
@@ -2232,7 +2411,7 @@ function ribbonCmds(){const v=selVis(),au=A.author,B=(c,l,ic,o={})=>`<button cla
   G=(label,inner)=>`<div class="rg"><div class="rgb">${inner}</div><div class="rgl">${label}</div></div>`,vis=(...ts)=>ts.map(t=>B('add:'+t,(VTYPES.find(x=>x[0]===t)||['',t])[1],t,{dis:!au})).join(''),
   web=B('mode:web','Web','web',{on:R.mode==='web'})+B('mode:print','Print layout','paper',{on:R.mode==='print'});
   switch(R.rtab){
-    case'File':return G('Project',B('new','New','new')+B('open','Open…','open')+B('save','Save','save',{tip:'Save (Ctrl+S)'})+B('saveas','Save as…','saveas'))+G('Data',B('import','Import CSV…','import')+B('sample','Sample project','sample'))+G('Output',B('print','Print…','print')+(NATIVE?B('pdf','Export PDF','pdf'):'')+B('webpage','Export web page…','globe',{tip:'Save a standalone web page of the report for the person in View as'}));
+    case'File':return G('Project',B('new','New','new')+B('open','Open…','open')+B('save','Save','save',{tip:'Save (Ctrl+S)'})+B('saveas','Save as…','saveas'))+G('Data',B('import','Import CSV…','import'))+G('Samples',B('sample','Law firm sample','sample',{tip:'A fictional law firm: fees, clients, offices and a rate card'})+B('sample2','Bike shop sample','sample',{tip:'A fictional bike shop: sales, customers, regions and targets'}))+G('Output',B('print','Print…','print')+(NATIVE?B('pdf','Export PDF','pdf'):'')+B('webpage','Export web page…','globe',{tip:'Save a standalone web page of the report for the person in View as'}));
     case'Contents':return G('Contents',B('home','Contents page','home',{on:R.view==='contents'&&!R.cedit})+B('cedit','Edit contents','edit',{on:!!R.cedit,dis:!au}))+G('Reports',B('newrep','New report','addrep',{dis:!au})+B('duprep','Duplicate report','dup',{dis:!au,tip:'Copy the current report: '+(curRep()?.name||'')}))+G('Tiles',B('newsec','New section','addsec',{dis:!au})+B('addlink','Add link','link',{dis:!au,tip:'Add a tile that opens the current report page with its current filters'}));
     case'Data':return dataCmds(B,G,au);
     case'Home':return G('History',B('undo','Undo','undo',{dis:!undoS.length,tip:'Undo (Ctrl+Z)'})+B('redo','Redo','redo',{dis:!redoS.length,tip:'Redo (Ctrl+Y)'}))+G('Report',B('edit','Edit report','edit',{on:R.edit,dis:!au})+B('resetf','Reset filters','reset',{dis:!anyFilters()})+B('navedit','Page order','order',{on:R.navEdit}))+G('Mode',web)+G('Share',B('pubview','Published view','present',{tip:'Show only the page and its tabs, like the published web page (Esc to leave)'}))+G('Pages',B('addpage','New page','addpage',{dis:!au})+B('pgdup','Duplicate page','dup',{dis:!au}))+G('Workspace',B('home','Contents','home')+B('newrep','New report','addrep',{dis:!au})+B('addlink','Add to contents','link',{dis:!au,tip:'Add a tile that opens this page with its current filters'}));
@@ -2310,7 +2489,7 @@ function bodyClasses(){const b=document.body;b.classList.toggle('editing',R.view
 function render(keep){syncRep();memo=new Map();relIdx=new Map();A=accessFor(viewer);charts=[];hideTip();if(R.pub)R.edit=false;bodyClasses();if(R.mode!=='print'||R.view!=='report')$('#pagesize').textContent='';
   const ae=document.activeElement,fid=ae&&ae.id&&ae!==document.body&&$('#app').contains(ae)?ae.id:null;let selr=null;try{if(fid&&typeof ae.selectionStart==='number')selr=[ae.selectionStart,ae.selectionEnd]}catch(_){}
   const work=$('#work'),pane=$('#pane'),st={w:[work.scrollLeft,work.scrollTop],p:pane.scrollTop,m:[$('.mdwrap')?.scrollLeft||0,$('.mdwrap')?.scrollTop||0]};
-  let h='';if(R.ask)h+=`<div class="doc ask"><b>${R.ask==='new'?'Start a new, empty project?':'Load the sample project?'}</b> This replaces what’s open now. Save first if you want to keep it. <span class="row" style="margin-top:8px"><button class="btn sm warn" data-a="askyes">Replace</button><button class="btn sm" data-a="askno">Cancel</button></span></div>`;
+  let h='';if(R.ask)h+=`<div class="doc ask"><b>${R.ask==='new'?'Start a new, empty project?':R.ask==='sample2'?'Load the bike shop sample?':'Load the law firm sample?'}</b> This replaces what’s open now. Save first if you want to keep it. <span class="row" style="margin-top:8px"><button class="btn sm warn" data-a="askyes">Replace</button><button class="btn sm" data-a="askno">Cancel</button></span></div>`;
   try{h+=window.SRV&&SRV_VIEWS.includes(R.view)?srvRender():R.view==='report'?renderReport():R.view==='contents'?renderContents():R.view==='data'?renderData():R.view==='model'?renderModel():R.view==='security'?renderSecurity():renderPublish()}catch(e){console.error(e);h+=`<div class="doc"><div class="banner warn">Something went wrong: ${esc(e.message)}</div></div>`}
   work.className='work v-'+R.view+(R.view==='report'&&R.mode==='print'?' printing':'');work.innerHTML=h;let ph='';try{ph=renderPane()}catch(e){console.error(e);ph=errBox(e.message)}pane.innerHTML=ph;pane.hidden=!ph;
   renderChrome();scaleCanvas();scaleSheets();drawCharts();updZoom();syncHash();if(R.view==='report'&&!R.edit&&!A.none)pushRecent(M.cur,R.page);
@@ -2335,7 +2514,7 @@ function runCmd(c){const P=page(R.page),v=selVis();
   if(contentsCmd(c)){render();return}
   if(dataCmd(c))return;
   switch(c){
-    case'new':R.ask='new';break;case'sample':R.ask='sample';break;case'open':openProjectDialog();return;case'save':saveProject(false);return;case'saveas':saveProject(true);return;
+    case'new':R.ask='new';break;case'sample':R.ask='sample';break;case'sample2':R.ask='sample2';break;case'open':openProjectDialog();return;case'save':saveProject(false);return;case'saveas':saveProject(true);return;
     case'import':importDialog();return;case'print':doPrint();return;case'pdf':exportPDF();return;case'undo':undo();return;case'redo':redo();return;
     case'edit':setView('report');R.mode='web';R.edit=!R.edit;R.editVis=null;R.navEdit=false;break;
     case'resetf':R.slicers={};R.sel={};R.dd=null;dirty();break;
@@ -2356,7 +2535,7 @@ function runCmd(c){const P=page(R.page),v=selVis();
     case'snap':R.snap=!R.snap;break;case'panetog':R.showPane=!R.showPane;break;case'phone':R.phone=!R.phone;if(R.phone)R.edit=false;setView('report');break;
     case'adduser':case'addgroup':setView('security');render();setTimeout(()=>$(c==='adduser'?'#newUser':'#newGroup')?.focus(),30);return;
     case'addrole':pushUndo();S.roles.push({id:uid('r'),name:'New role',groups:new Set(),rows:S.col?'fixed':'all',fixed:new Set(),pages:new Set(everyPage().map(p=>p.id)),hidden:new Set()});setView('security');dirty();break;
-    case'publish':setView('publish');if(PUB.me&&PUB.priv)doPublish();break;
+    case'publish':setView('publish');if(M.publish?.target==='folder')doFolderPublish();else if(PUB.me&&PUB.priv)doPublish();break;
     case'pubview':setView('report');R.mode='web';R.edit=false;R.editVis=null;R.pub=true;R.vmenu=null;break;
     case'webpage':exportWebPage();return;
     case'tippage':{if(!A.author)return;pushUndo();const had=!!tooltipPage(false),tp=tooltipPage(true);if(!had){const b=addVisual(tp,'block');b.title='Block 1';R.editVis=b.id}setView('report');R.mode='web';R.edit=true;R.pub=false;R.page=tp.id;dirty();break}}
@@ -2411,7 +2590,7 @@ document.addEventListener('click',e=>{
     case'pgdel':R.pageAsk=true;break;case'pgdel0':R.pageAsk=false;break;
     case'pgdel2':{if(M.pages.length<2){toast('A report needs at least one page');undoS.pop();R.pageAsk=false;break}M.pages=M.pages.filter(p=>p!==P);S.roles.forEach(r=>r.pages.delete(P.id));M.pages.forEach(p=>p.visuals.forEach(v=>{if(v.drill===P.id)v.drill=''}));R.pageAsk=false;R.page=M.pages[0]?.id;R.editVis=null;break}
     case'ask':R.ask=d.v;break;case'askno':R.ask=null;break;
-    case'askyes':{const w=R.ask;R.ask=null;if(w==='sample')loadSample();else{M=blankModel();ensureWorkspace();prepFrom({});S=blankSec();resetView();R.order={};R.filePath=null}setView(w==='sample'?'contents':'data');dirty();break}
+    case'askyes':{const w=R.ask;R.ask=null;if(w==='sample'||w==='sample2')loadSample(w==='sample2'?'bike':'law');else{M=blankModel();ensureWorkspace();prepFrom({});S=blankSec();resetView();R.order={};R.filePath=null}setView(w==='sample'||w==='sample2'?'contents':'data');dirty();break}
     case'relsel':{const r=M.rels.find(x=>x.id===d.id);if(r){R.relEdit=JSON.parse(JSON.stringify(r));setView('model');render(true);setTimeout(()=>$('#relpanel')?.scrollIntoView({block:'nearest',behavior:'smooth'}),30);return}break}
     case'reswap':if(R.relEdit)R.relEdit={...R.relEdit,from:R.relEdit.to,to:R.relEdit.from};break;
     case'readd':if(R.relEdit){const F=M.tables[R.relEdit.from.table],T=M.tables[R.relEdit.to.table];R.relEdit.from.cols.push(F.cols.find(c=>!R.relEdit.from.cols.includes(c.name))?.name||F.cols[0].name);R.relEdit.to.cols.push(T.cols.find(c=>!R.relEdit.to.cols.includes(c.name))?.name||T.cols[0].name)}break;
@@ -2526,7 +2705,7 @@ if(NATIVE){NATIVE.onMenu(c=>{if(c==='undo'||c==='redo'){if(inField(document.acti
   NATIVE.onOpenPath(o=>openProjectText(o.text,o.path,o.path))}
 
 /* ================= start ================= */
-(async()=>{if(window.JUSTBI_SERVER){ro.observe($('#work'));return srvBoot()}
+(async()=>{if(window.JUSTBI_SERVER||window.JUSTBI_FOLDER){ro.observe($('#work'));return srvBoot()}
   if(window.JUSTBI_PUBLISHED){try{const o=JSON.parse($('#justbi-project').textContent);fromJSON(o);const pv=o.published?.viewer;viewer=pv&&pv!=='author'&&S.users.some(u=>u.id===pv)?pv:'author'}catch(e){console.error(e);M=blankModel();S=blankSec();resetView()}R.pub=true;R.locked=true;R.view=CW().sections.reduce((n,s)=>n+s.tiles.filter(t=>t.ok&&!t.hidden).length,0)>1?'contents':'report';if(location.hash)applyHash();render();ro.observe($('#work'));return}
   let o=null;try{const s=await kv('project');if(s)o=JSON.parse(s)}catch(e){}
   try{if(o){fromJSON(o);setStatus('Restored your last session')}else loadSample()}catch(e){console.error(e);loadSample()}setView('contents');if(location.hash&&location.hash!=='#/')applyHash();render();ro.observe($('#work'))})();

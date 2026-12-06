@@ -109,6 +109,21 @@ ipcMain.handle('import-csv', async () => {
   if (r.canceled) return [];
   return Promise.all(r.filePaths.map(async p => ({ name: path.basename(p), path: p, text: decode(await fs.readFile(p)) })));
 });
+// Publish to a folder: pick the folder, then write the contents page, reports and data files into it.
+ipcMain.handle('choose-folder', async (e, start) => {
+  const r = await dialog.showOpenDialog(win, { title: 'Choose the folder to publish to', defaultPath: start || undefined, properties: ['openDirectory', 'createDirectory'] });
+  return r.canceled || !r.filePaths[0] ? null : r.filePaths[0];
+});
+ipcMain.handle('write-folder', async (e, { dir, files, clean }) => {
+  dir = String(dir || ''); if (!dir) throw new Error('No folder chosen');
+  const ok = n => /^(files\/)?[\w .()&,'-]{1,120}\.(html|js|txt)$/.test(n) && !n.includes('..');
+  await fs.mkdir(path.join(dir, 'files'), { recursive: true });
+  const names = new Set();
+  for (const f of files) { if (!ok(f.name)) throw new Error('Unexpected file name ' + f.name); names.add(f.name); await fs.writeFile(path.join(dir, f.name), f.text, 'utf8'); }
+  if (clean) for (const n of await fs.readdir(path.join(dir, 'files'))) if (/\.js$/.test(n) && !names.has('files/' + n)) await fs.unlink(path.join(dir, 'files', n)).catch(() => {});
+  return { dir, count: files.length };
+});
+ipcMain.handle('open-path', async (e, p) => { if (p) await shell.openPath(String(p)); });
 // Re-read a data file the user imported before (Refresh). Only plain data files.
 ipcMain.handle('read-file', async (e, p) => {
   p = String(p || '');

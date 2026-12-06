@@ -1,10 +1,14 @@
 {
   "name": "just_bi-server",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "description": "Stores just_bi's encrypted reports and serves the contents page. No dependencies.",
   "main": "server.js",
-  "engines": { "node": ">=20" },
-  "scripts": { "start": "node server.js" },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js"
+  },
   "license": "MIT"
 }

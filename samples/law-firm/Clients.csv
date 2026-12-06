@@ -1,0 +1,37 @@
+ClientID,ClientName,Office,Sector
+C001,Ashworth Holdings,Kingsmere,Technology
+C002,Barrington Capital,Kingsmere,Technology
+C003,Calloway Group,Kingsmere,Technology
+C004,Denholm Partners,Kingsmere,Financial services
+C005,Ellison Ltd,Kingsmere,Healthcare
+C006,Fairbairn Trust,Kingsmere,Energy
+C007,Garside Holdings,Kingsmere,Financial services
+C008,Hartley Capital,Kingsmere,Healthcare
+C009,Ingram Group,Kingsmere,Financial services
+C010,Jarvis Partners,Kingsmere,Technology
+C011,Kendrick Ltd,Kingsmere,Healthcare
+C012,Lockwood Trust,Kingsmere,Technology
+C013,Marlow Holdings,Kingsmere,Technology
+C014,Newbold Capital,Kingsmere,Technology
+C015,Oakley Group,Hollowbridge,Retail
+C016,Pemberton Partners,Hollowbridge,Healthcare
+C017,Quayle Ltd,Hollowbridge,Technology
+C018,Radcliffe Trust,Hollowbridge,Retail
+C019,Sheldon Holdings,Hollowbridge,Healthcare
+C020,Thornton Capital,Hollowbridge,Technology
+C021,Underwood Group,Hollowbridge,Financial services
+C022,Vickers Partners,Hollowbridge,Healthcare
+C023,Whitmore Ltd,Hollowbridge,Healthcare
+C024,Yardley Trust,Eastmarsh,Financial services
+C025,Aldridge Holdings,Eastmarsh,Technology
+C026,Bramwell Capital,Eastmarsh,Financial services
+C027,Crossley Group,Eastmarsh,Retail
+C028,Drayton Partners,Eastmarsh,Financial services
+C029,Eastwood Ltd,Eastmarsh,Technology
+C030,Fenwick Trust,Eastmarsh,Energy
+C031,Gilmore Holdings,Eastmarsh,Energy
+C032,Holloway Capital,Westhaven,Healthcare
+C033,Ibbotson Group,Westhaven,Energy
+C034,Kirkby Partners,Westhaven,Financial services
+C035,Langley Ltd,Westhaven,Technology
+C036,Merriman Trust,Westhaven,Healthcare

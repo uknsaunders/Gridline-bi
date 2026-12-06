@@ -1,0 +1,9 @@
+ProductID,ProductName,Category,ListPrice
+P01,Road bike,Road bikes,1200
+P02,Gravel bike,Road bikes,1400
+P03,Mountain bike,Mountain bikes,1500
+P04,Kids bike,Mountain bikes,350
+P05,City e-bike,E-bikes,2200
+P06,Cargo e-bike,E-bikes,3800
+P07,Helmets and lights,Accessories,90
+P08,Service plan,Servicing,180

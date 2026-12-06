@@ -67,9 +67,9 @@ async function pubInvite(uids){const out=[];for(const id of uids){const u=S.user
 
 /* ---------- view ---------- */
 function embedCode(hash){return`<iframe src="${PUB.url}/?embed=1${hash||''}" width="100%" height="760" style="border:0" allowfullscreen title="Reports"></iframe>`}
-function renderPublish(){if(PUB.url===''&&M.publish?.url&&!PUB.tried){PUB.tried=true;setTimeout(()=>pubConnect(M.publish.url),0)}
+function renderPublish(){if((M.publish?.target||'server')==='folder')return renderFolderPublish();if(PUB.url===''&&M.publish?.url&&!PUB.tried){PUB.tried=true;setTimeout(()=>pubConnect(M.publish.url),0)}
   const conn=!!(PUB.me&&PUB.priv&&PUB.me.role==='author'),blocks=dataBlocks();
-  let h=`<div class="doc"><h2 style="margin-top:0">Publish</h2><p class="lead">Publishing encrypts the dataset and each report on this computer and uploads them to your just_bi server. The server stores them but can’t open them: each person gets keys only for the rows, columns and pages their roles allow, and the server only sends them those parts.</p>
+  let h=`<div class="doc">${pubTargetHTML()}<p class="lead">Publishing encrypts the dataset and each report on this computer and uploads them to your just_bi server. The server stores them but can’t open them: each person gets keys only for the rows, columns and pages their roles allow, and the server only sends them those parts.</p>
     ${PUB.busy?`<div class="banner">${esc(PUB.busy)}</div>`:''}${PUB.msg?`<div class="banner${/stopped|wrong|can’t|isn’t/i.test(PUB.msg)?' warn':''}">${esc(PUB.msg)}</div>`:''}
     <h3>1. Server</h3>`;
   if(!PUB.info)h+=`<form class="row" data-pform="connect"><input id="purl" type="url" placeholder="https://reports.example.com" value="${esc(PUB.url||M.publish?.url||'')}" style="min-width:320px" required><button class="btn pri" type="submit">Connect</button></form><p class="note">Run the just_bi server (see <b>server/README.md</b> in the repo) on any host, then enter its address.</p>`;
@@ -108,7 +108,7 @@ document.addEventListener('submit',async e=>{const f=e.target.closest('form[data
     if(f.dataset.pform==='login'){PUB.busy='Signing in…';render(true);const s=await srvApi(PUB.url,null,'/api/salts?u='+encodeURIComponent(v('pem'))),r=await srvApi(PUB.url,null,'/api/login','POST',{u:v('pem'),auth:await JBC.authProof(v('ppw'),s.saltAuth),remember:!!f.querySelector('#prem')?.checked});
       const priv=await JBC.unlock(v('ppw'),r.me.saltEnc,r.me.encPriv);await pubSignedIn(r,priv,!!f.querySelector('#prem')?.checked)}}
   catch(er){PUB.msg=er.name==='OperationError'?'That password is wrong':er.message}PUB.busy='';render(true)});
-function publishClick(a,d){switch(a){
+function publishClick(a,d){if(folderClick(a,d))return true;switch(a){
   case'pubdisc':Object.assign(PUB,{url:'',info:null,token:null,me:null,priv:null,tried:true});render(true);return true;
   case'pubout':pubSignOut();return true;
   case'pubinv':pubInvite([d.id]);return true;
@@ -116,5 +116,71 @@ function publishClick(a,d){switch(a){
   case'pubgrant':(async()=>{PUB.busy='Giving access…';render(true);try{const n=await grantPending(papi,PUB.me.id,PUB.priv);PUB.msg='Gave access to '+n+' file'+(n===1?'':'s')+'.';await pubRefresh()}catch(e){PUB.msg=e.message}PUB.busy='';render(true)})();return true;
   case'pubgo':doPublish(d.d==='all');return true;
   case'copylink2':copyText(d.v).then(()=>toast('Copied'));return true}return false}
-function publishChange(a,d,el){if(a==='pemail'){const u=S.users.find(x=>x.id===d.id);if(u){pushUndo('pemail');u.email=el.value.trim();dirty();render(true)}return true}
+function publishChange(a,d,el){if(folderChange(a,d,el))return true;if(a==='pemail'){const u=S.users.find(x=>x.id===d.id);if(u){pushUndo('pemail');u.email=el.value.trim();dirty();render(true)}return true}
   if(a==='pubembed'){R.pubEmbed=el.value;render(true);return true}return false}
+
+/* ---------- publish to a folder: no server, just files people open from a path or URL ---------- */
+function pubTargetHTML(){const t=M.publish?.target||'server';return`<h2 style="margin-top:0">Publish</h2><div class="tgt" role="radiogroup" aria-label="Publish to">
+  <button role="radio" data-a="pubtgt" data-v="folder" aria-checked="${t==='folder'}"><b>A folder</b><small>A network share, a OneDrive or SharePoint sync folder, or an intranet web folder. Nothing to install: people open index.html from the folder’s path or address.</small></button>
+  <button role="radio" data-a="pubtgt" data-v="server" aria-checked="${t==='server'}"><b>A just_bi server</b><small>Invitations, people choose their own passwords, version history, a Manage page and an activity log. Needs a host.</small></button></div>`}
+const FD=()=>{M.publish=M.publish||{};M.publish.folder=M.publish.folder||{path:'',link:'',mode:'signin'};M.publish.codes=M.publish.codes||{};return M.publish.folder};
+const CODE_ABC='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function newCode(){const r=crypto.getRandomValues(new Uint8Array(12));return[...r].map(x=>CODE_ABC[x%32]).join('').replace(/(.{4})(?!$)/g,'$1-')}
+async function makeCode(uid){const code=newCode(),a=await JBC.newAccount(code);M.publish.codes[uid]={code,pub:a.pub,encPriv:a.encPriv,saltEnc:a.saltEnc,at:new Date().toISOString()};dirty();return code}
+function folderLink(){const F=FD();if(F.link)return F.link;if(F.path)return F.path.replace(/[\\/]+$/,'')+(F.path.includes('/')&&!F.path.includes('\\')?'/':'\\')+'index.html';return PUB.dirName?PUB.dirName+'/index.html':''}
+function codeMail(u,c){const l=folderLink();return`mailto:${encodeURIComponent(u.email)}?subject=${encodeURIComponent('Your reports')}&body=${encodeURIComponent(`You can now view reports.\n\nOpen: ${l||'(the reports folder)'}\nSign in with your email address (${u.email}) and this sign-in code:\n\n${c}\n\nKeep the code private. It only unlocks the reports you are allowed to see.`)}`}
+function renderFolderPublish(){const F=FD(),open=F.mode==='open',blocks=dataBlocks(),nat=!!NATIVE?.writeFolder;
+  let h=`<div class="doc">${pubTargetHTML()}${PUB.busy?`<div class="banner">${esc(PUB.busy)}</div>`:''}${PUB.msg?`<div class="banner${/stopped|paused/i.test(PUB.msg)?' warn':''}">${esc(PUB.msg)}</div>`:''}
+    <h3>1. Folder</h3>${nat?`<div class="row"><input class="fpath" data-a="fpath" value="${esc(F.path)}" placeholder="\\\\fileserver\\Reports  or  C:\\Reports" aria-label="Folder to publish to"><button class="btn" data-a="fbrowse">Browse…</button></div>`
+      :`<div class="row"><button class="btn" data-a="fbrowse">${PUB.dir?'Change folder…':'Choose folder…'}</button>${PUB.dir?`<span>Publishing to <b>${esc(PUB.dir.name)}</b></span>`:''}</div><p class="note">Works in Edge and Chrome. In the Windows app you can type a network path instead.</p>`}
+    <label class="full" style="display:block;margin-top:10px">Address people will use <span class="note">(optional, used in the email: a path like \\\\fileserver\\Reports\\index.html, or a web address)</span><input class="fpath" data-a="flink" value="${esc(F.link)}" placeholder="${esc(folderLink()||'\\\\fileserver\\Reports\\index.html')}"></label>
+    <h3>2. Who can open it</h3>
+    <label class="radio"><input type="radio" name="fmode" data-a="fmode" value="signin"${open?'':' checked'}> <span><b>Each person signs in</b> with their email and a sign-in code. The data is encrypted; each person can unlock only the rows, columns and pages their roles allow.</span></label>
+    <label class="radio"><input type="radio" name="fmode" data-a="fmode" value="open"${open?' checked':''}> <span><b>Anyone who can open the folder</b>, with no sign-in. Everyone sees all the data and every page, so control access with the folder’s permissions.</span></label></div>`;
+  if(!open){const C=M.publish.codes;h+=`<div class="doc"><h3 style="margin-top:0">3. People and sign-in codes</h3><p class="note">People and roles come from <b>Security</b>. Everyone with an email address gets a sign-in code when you publish. Send it with <b>Email…</b>. Codes stay the same when you republish; <b>New code</b> replaces one (republish afterwards).</p>
+    <div class="scroll"><table class="gt"><thead><tr><th>Name</th><th>Email</th><th>Sees</th><th>Sign-in code</th><th></th></tr></thead><tbody>${S.users.map(u=>{const a=accessFor(u.id),c=C[u.id],show=PUB.show===u.id;
+      return`<tr><td>${esc(u.name)}</td><td><input class="pemail" data-a="pemail" data-id="${u.id}" type="email" value="${esc(u.email||'')}" placeholder="name@example.com"></td><td class="note">${a.none?'nothing (no role)':(a.rows==null?'all rows':[...a.rows].join(', '))+' · '+(a.pages==null?'all':a.pages.size)+' pages'}</td>
+        <td>${c?`<code>${show?esc(c.code):'••••-••••-••••'}</code>`:`<span class="note">${u.email?'made when you publish':'add an email first'}</span>`}</td>
+        <td class="row">${c?`<button class="btn sm" data-a="fshow" data-id="${u.id}">${show?'Hide':'Show'}</button><button class="btn sm" data-a="copylink2" data-v="${esc(c.code)}">Copy</button>${u.email?`<a class="btn sm" href="${esc(codeMail(u,c.code))}">Email…</a>`:''}<button class="btn sm" data-a="fnew" data-id="${u.id}">New code</button>`:''}</td></tr>`}).join('')}</tbody></table></div></div>`}
+  h+=`<div class="doc"><h3 style="margin-top:0">${open?3:4}. Publish</h3>${blocks.length?`<div class="banner warn"><b>Publishing is paused:</b> ${blocks.map(b=>esc(b.table)+' – '+esc(b.label)+': '+esc(b.msg)).join('; ')}.</div>`:''}
+    <p class="note">Writes <b>index.html</b> (the contents page), one shortcut page per report (e.g. <b>${esc(safeName(M.reports[0]?.name||'Report'))}.html</b>) for linking straight to a report, and a <b>files</b> folder with the ${open?'':'encrypted '}data. Republishing replaces them; anyone with the page open sees the new data when they reload.</p>
+    <div class="row"><button class="btn pri" data-a="fpub"${blocks.length||PUB.busy?' disabled':''}>Publish to folder</button>${nat&&F.path&&F.at?'<button class="btn" data-a="fopen">Open folder</button>':''}</div>
+    ${F.at?`<p class="note">Last published ${new Date(F.at).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}${F.path?' to '+esc(F.path):''}.</p>`:''}
+    <p class="note">Opening the page straight from a SharePoint or OneDrive <i>web</i> address won’t work, because SharePoint downloads .html files instead of showing them. Use a synced folder, a network share or an intranet web server.</p></div>`;
+  return h}
+async function folderWriter(){const F=FD();if(window.JB_TEST_WRITER)return window.JB_TEST_WRITER;
+  if(NATIVE?.writeFolder){if(!F.path){const p=await NATIVE.chooseFolder();if(!p)return null;F.path=p;dirty()}return files=>NATIVE.writeFolder({dir:F.path,files,clean:true})}
+  if(window.showDirectoryPicker){if(!PUB.dir){try{PUB.dir=await showDirectoryPicker({mode:'readwrite'});PUB.dirName=PUB.dir.name}catch(e){return null}}const root=PUB.dir;
+    return async files=>{const sub=await root.getDirectoryHandle('files',{create:true});for(const f of files){const[d,n]=f.name.startsWith('files/')?[sub,f.name.slice(6)]:[root,f.name];const w=await(await d.getFileHandle(n,{create:true})).createWritable();await w.write(f.text);await w.close()}}}
+  toast('Publishing to a folder needs the Windows app, or Edge or Chrome');return null}
+async function doFolderPublish(){const F=FD(),open=F.mode==='open';if(dataBlocks().length){toast('Fix the blocking data checks first');return}
+  const write=await folderWriter();if(!write)return;PUB.busy='Preparing…';PUB.msg='';render(true);
+  try{const src=await appSource();if(!src)throw Error('Publishing to a folder needs the Windows app or just_bi.html');
+    const people=S.users.filter(u=>u.email);if(!open)for(const u of people)if(!M.publish.codes[u.id]){PUB.busy='Making a sign-in code for '+u.name+'…';render(true);await makeCode(u.id)}
+    const saved=PUB.users;PUB.users=[];const plans=[datasetPlan(),...M.reports.map(reportPlan)],files=[];PUB.users=saved;
+    for(const pl of plans){const rep=M.reports.find(r=>'rp_'+r.id===pl.id);PUB.busy='Encrypting '+(rep?rep.name:'the dataset')+'…';render(true);const access={};
+      if(!open)for(const[u,secs]of Object.entries(pl.access)){const c=M.publish.codes[u];if(c&&people.some(x=>x.id===u))access[u]={pub:c.pub,secs}}
+      const{bytes}=await JBC.build({kind:rep?'report':'dataset',id:pl.id,name:rep?rep.name:M.name+' (data)',asOf:M.loadedAt||'',created:new Date().toISOString()},pl.sections,access,{plain:open});
+      files.push({name:'files/'+pl.id+'.js',text:`JB_FOLDER({kind:"file",id:${JSON.stringify(pl.id)},b64:"${JBC.b64(bytes)}"});`})}
+    const C=contentsPlan();C.wsid=M.dsId;C.plain=open;if(open)C.sections.forEach(s=>{s.tiles=s.tiles.filter(t=>!t.hidden);s.tiles.forEach(t=>delete t.users)});
+    files.push({name:'files/contents.js',text:'JB_FOLDER('+JSON.stringify({kind:'contents',...C}).replace(/</g,'\\u003c')+');'});
+    if(!open){const us=[];for(const u of people){const c=M.publish.codes[u.id];us.push({h:await JBC.sha256(new TextEncoder().encode(u.email.trim().toLowerCase())),id:u.id,name:u.name,saltEnc:c.saltEnc,encPriv:c.encPriv})}
+      files.push({name:'files/users.js',text:'JB_FOLDER('+JSON.stringify({kind:'users',users:us})+');'})}
+    files.push({name:'index.html',text:pageHTML(src,C.title||M.name,'window.JUSTBI_FOLDER={};','published locked')});
+    const used=new Set(['index']);for(const r of M.reports){let n=safeName(r.name);if(used.has(n.toLowerCase()))n+='-'+r.id.slice(-4);used.add(n.toLowerCase());const u=`index.html#/r/${r.id}/`;
+      files.push({name:n+'.html',text:`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${esc(r.name)}</title><meta http-equiv="refresh" content="0;url=${u}"></head><body><script>location.replace(${JSON.stringify(u)}+location.hash.replace(/^#\\/r\\/[^/]+\\//,''))</script><a href="${u}">Open ${esc(r.name)}</a></body></html>`})}
+    PUB.busy='Writing '+files.length+' files…';render(true);await write(files);F.at=new Date().toISOString();dirty();
+    PUB.msg=`Published ${M.reports.length} report${M.reports.length===1?'':'s'}${open?'':' for '+people.length+' '+(people.length===1?'person':'people')} to ${F.path||PUB.dirName||'the folder'}.${!open&&people.length<S.users.length?' People without an email address can’t sign in.':''}`}
+  catch(e){console.error(e);PUB.msg='Publishing stopped: '+e.message}PUB.busy='';render(true)}
+function folderClick(a,d){switch(a){
+  case'pubtgt':M.publish=M.publish||{};M.publish.target=d.v;dirty();render(true);return true;
+  case'fbrowse':(async()=>{const F=FD();if(NATIVE?.chooseFolder){const p=await NATIVE.chooseFolder(F.path);if(p){F.path=p;dirty()}}else if(window.showDirectoryPicker){try{PUB.dir=await showDirectoryPicker({mode:'readwrite'});PUB.dirName=PUB.dir.name}catch(e){}}render(true)})();return true;
+  case'fpub':doFolderPublish();return true;
+  case'fopen':NATIVE?.openPath(FD().path);return true;
+  case'fshow':PUB.show=PUB.show===d.id?null:d.id;render(true);return true;
+  case'fnew':(async()=>{const u=S.users.find(x=>x.id===d.id);if(!confirm(`Give ${u.name} a new sign-in code? Their old code stops working after you republish.`))return;PUB.busy='Making a new code…';render(true);await makeCode(d.id);PUB.busy='';PUB.show=d.id;PUB.msg='New code made for '+u.name+'. Publish again so it works, then send it to them.';render(true)})();return true}
+  return false}
+function folderChange(a,d,el){const F=FD();
+  if(a==='fpath'){F.path=el.value.trim();dirty();render(true);return true}
+  if(a==='flink'){F.link=el.value.trim();dirty();render(true);return true}
+  if(a==='fmode'){F.mode=el.value;dirty();render(true);return true}return false}

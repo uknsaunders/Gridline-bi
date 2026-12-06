@@ -1,0 +1,9 @@
+ServiceID,ServiceName,Practice,StdRate
+S01,Mergers & acquisitions,Corporate,450
+S02,Company secretarial,Corporate,220
+S03,Lending,Banking & finance,430
+S04,Restructuring,Banking & finance,470
+S05,Commercial property,Real estate,320
+S06,Employment advice,Employment,300
+S07,Litigation,Disputes,400
+S08,Wills & trusts,Private client,290

@@ -35,17 +35,18 @@ function pack(header,blobs){const hb=enc.encode(JSON.stringify(header)),total=8+
 function readHeader(bytes){bytes=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes);if(dec.decode(bytes.subarray(0,4))!==MAGIC)throw Error('Not a just_bi encrypted file');
   const n=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength).getUint32(4,true);return{header:JSON.parse(dec.decode(bytes.subarray(8,8+n))),body:8+n,bytes}}
 /* build: sections [{id,data}] ; access {userId:{pub,secs:[ids]}} */
-async function build(meta,sections,access){const keys={},blobs=[],secs=[];let off=0;
+async function build(meta,sections,access,opt={}){const keys={},blobs=[],secs=[];let off=0;
   for(const s of sections){const raw=rand(32),k=await SUB.importKey('raw',raw,'AES-GCM',false,['encrypt']),pt=await gz(enc.encode(JSON.stringify(s.data))),ct=await aesSeal(k,pt);
     keys[s.id]=raw;secs.push({id:s.id,off,len:ct.length});off+=ct.length;blobs.push(ct)}
-  const kr={};for(const[u,a]of Object.entries(access||{})){if(!a.pub)continue;kr[u]={};for(const id of a.secs)if(keys[id])kr[u][id]=await wrapFor(a.pub,keys[id])}
-  return{bytes:pack({...meta,fmt:1,sections:secs,keys:kr},blobs),keys}}
+  const kr={};if(opt.plain)kr['*']=Object.fromEntries(Object.entries(keys).map(([k,v])=>[k,b64(v)]));/* open to anyone who has the file */
+  else for(const[u,a]of Object.entries(access||{})){if(!a.pub)continue;kr[u]={};for(const id of a.secs)if(keys[id])kr[u][id]=await wrapFor(a.pub,keys[id])}
+  return{bytes:pack({...meta,fmt:1,plain:!!opt.plain,sections:secs,keys:kr},blobs),keys}}
 /* server side: keep only what one user can open */
 function trimFor(bytes,user,extra){const{header,body,bytes:b}=readHeader(bytes),kr={...(header.keys?.[user]||{}),...(extra||{})},secs=header.sections.filter(s=>kr[s.id]);let off=0;
   const ns=secs.map(s=>{const o={id:s.id,off,len:s.len};off+=s.len;return o});return pack({...header,sections:ns,keys:{[user]:kr}},secs.map(s=>b.subarray(body+s.off,body+s.off+s.len)))}
 /* viewer: decrypt every section the user holds a key for */
-async function open(bytes,user,priv){const{header,body,bytes:b}=readHeader(bytes),kr=header.keys?.[user]||{},out={};
-  for(const s of header.sections){if(!kr[s.id])continue;const k=await SUB.importKey('raw',await unwrap(priv,kr[s.id]),'AES-GCM',false,['decrypt']);
+async function open(bytes,user,priv){const{header,body,bytes:b}=readHeader(bytes),kr=header.plain?header.keys['*']:header.keys?.[user]||{},out={};
+  for(const s of header.sections){if(!kr[s.id])continue;const k=await SUB.importKey('raw',header.plain?unb64(kr[s.id]):await unwrap(priv,kr[s.id]),'AES-GCM',false,['decrypt']);
     out[s.id]=JSON.parse(dec.decode(await gz(await aesOpen(k,b.subarray(body+s.off,body+s.off+s.len)),true)))}return{header,sections:out}}
 /* author: re-wrap section keys the author holds for another user's public key */
 async function grant(header,author,priv,pubB64,secIds){const kr=header.keys?.[author]||{},o={};for(const id of secIds){if(!kr[id])continue;o[id]=await wrapFor(pubB64,await unwrap(priv,kr[id]))}return o}

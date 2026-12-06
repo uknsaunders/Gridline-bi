@@ -10,7 +10,7 @@ Power BI-style reports built from CSV files. You can:
 - build several reports over one dataset and gather them on a contents page
 - lay out report pages by dragging visuals around, and format everything on them
 - set row, page and column security
-- publish reports, encrypted, to a just_bi server, where each person signs in and sees only their own data
+- publish reports, encrypted, to a shared folder or a just_bi server, where each person signs in and sees only their own data
 - print paginated reports to PDF
 
 It runs as a **Windows desktop app**, or as a single HTML file in any browser. The **server** (see [server/README.md](server/README.md)) runs on any host, with or without Docker.
@@ -22,6 +22,8 @@ The app isn't code-signed yet, so Windows SmartScreen may say "Windows protected
 Every push to `main` also builds the app: see the [Actions](../../actions) tab, open the latest **Windows app** run, and download `just_bi-windows`.
 
 **In a browser:** download [`just_bi.html`](just_bi.html) and double-click it. Everything works except native file dialogs and direct PDF export. Use **Print → Save as PDF** instead.
+
+Two made-up sample workspaces are under **File → Samples**: a law firm (fees, clients, offices, rate card) and a bike shop (sales, customers, regions, targets).
 
 Your work autosaves and reopens where you left off. **File → Save** writes a `.justbi` project file. In the desktop app, double-clicking a `.justbi` file opens it.
 
@@ -45,7 +47,7 @@ Your work autosaves and reopens where you left off. **File → Save** writes a `
   - Click a join line to edit it.
 - **Multi-column joins.** Add more column pairs to a join and they match as one combined key. For example, `Output[Day + Week] → Rota[Day + Week]` matches `7-41` to `7-41`, like SQL `ON a.Day = b.Day AND a.Week = b.Week`.
   - The join editor shows whether the "one" side is unique, how many rows on the "many" side find a match, some example keys, and the SQL equivalent.
-  - The sample project joins `Fees` to `RateCard` on Year + Practice. The `samples/Rota.csv` and `samples/Output.csv` files show a Day + Week join.
+  - The law firm sample joins `Fees` to `RateCard` on Year + Practice. The `samples/Rota.csv` and `samples/Output.csv` files show a Day + Week join.
 - A `Date` table is built automatically from your date columns.
 
 ## Formulas
@@ -106,7 +108,7 @@ These features work when you read a report, not while you're editing it.
   - Use **Insert → Tooltip block** to add named frames to it, and put visuals inside each frame.
   - Moving a frame moves its contents.
   - On any visual, set **Build → Tooltip** to a block. Hovering then shows that block's visuals, filtered to the item under the mouse plus the page's filters.
-  - The sample has three blocks: Practice detail, Month detail and Client snapshot.
+  - The law firm sample has three blocks: Practice detail, Month detail and Client snapshot.
 - **Export web page** (File or Publish): saves a standalone `.html` copy of the report that opens straight into published view.
   - It's exported for whoever is selected in **View as**.
   - For a user, only the rows and columns they're allowed to see go into the file, and only their pages.
@@ -132,6 +134,7 @@ Choose A4 or Letter, portrait or landscape. Slicer choices print in each header.
 - **Security:** users, groups, an access mapping table and roles. Each role sets rows (all, from the mapping table, or fixed values), pages and hidden columns. **View as** shows exactly what a person would see.
 - **Publish** encrypts one dataset file and one file per report on your computer. Each part (shared tables, each security value, each restricted column, each page) has its own AES-256 key, and the keys are wrapped with each person's RSA public key according to their roles. The server stores the files but can't read them, and sends each person only the parts their keys open. Passwords never leave the person's device.
 - **Server** ([server/README.md](server/README.md)): invitations, sign-in, versioning with rollback, a **Manage** page and an activity log. Embed the contents page or any report in SharePoint (Embed web part) or any web page.
+- **Publish to a folder** needs no server: just_bi writes `index.html` (the contents page), a shortcut page per report and the encrypted data into any folder, such as a network share, a synced OneDrive/SharePoint folder or an intranet web folder. People open it from the path or address and sign in with their email and a sign-in code, or you can publish it open to anyone who can reach the folder.
 - **Export web page** still makes a single file for one person, with no server needed.
 
 ## Project layout
